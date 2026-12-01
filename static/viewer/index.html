@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tachyon DAT Viewer</title>
-<link rel="stylesheet" href="./viewer.css?v=unified">
-<script defer src="./viewer.js?v=unified"></script>
+<link rel="stylesheet" href="./viewer.css?v=project-counts">
+<script defer src="./viewer.js?v=project-counts"></script>
 <main>
   <header>
     <h1>Tachyon DAT Viewer</h1>
@@ -15,7 +15,10 @@
         <option value="loyalsoldier">Loyalsoldier</option>
       </select>
     </label>
-    <p id="build" role="status">Загрузка сведений о сборке…</p>
+    <div class="project-summary">
+      <p id="build" role="status">Загрузка сведений о сборке…</p>
+      <div id="project-counts" role="status" aria-label="Категории выбранного проекта" hidden></div>
+    </div>
     <details id="download-menu" hidden>
       <summary>Скачать DAT</summary>
       <div class="download-panel">

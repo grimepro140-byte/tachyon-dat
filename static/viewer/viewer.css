@@ -53,6 +53,12 @@ aside input,#entry-filter{width:100%}
 #categories,#entries{overflow-anchor:none}
 .project-picker{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
 .project-picker select{font:inherit;color:#f6dfef;background:#2c1b33;border:1px solid var(--border);border-radius:6px;padding:7px 10px}
+.project-summary{display:grid;gap:4px;padding:6px 10px;border-left:2px solid #aa5a88;min-width:0}
+#build{margin:0;font-size:12px;overflow-wrap:anywhere}
+#project-counts{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.project-count-label{font-size:11px;color:var(--muted)}
+.project-count{padding:1px 7px;border:1px solid var(--border);border-radius:5px;font-size:11px;color:#edc8e0;background:#2c1b33}
+.project-count strong{font-variant-numeric:tabular-nums;color:#ffedf7}
 @keyframes rule-flash{from{background:#ff9cc969;box-shadow:inset 3px 0 #ff9cc9}to{background:transparent;box-shadow:inset 3px 0 transparent}}
 #pager{justify-content:space-between}
 #matches>div{border-top:1px solid var(--border);padding:8px 0}
@@ -66,7 +72,6 @@ aside input,#entry-filter{width:100%}
   main{height:100dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;padding:clamp(10px,1.5vw,24px)}
   header{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0}
   header h1{font-size:clamp(23px,3vw,36px);margin:0}
-  #build{margin:0;font-size:13px}
   #download-menu{margin-left:auto}
   .download-panel{position:absolute;z-index:2;top:100%;right:0;width:min(980px,100%);max-height:65dvh;overflow:auto;box-shadow:0 14px 42px #0009}
   .search-panel{padding:10px 14px}

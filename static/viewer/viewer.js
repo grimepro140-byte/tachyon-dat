@@ -194,6 +194,7 @@ async function readHash() {
     document.querySelector('.workspace').classList.remove('has-category');
     $('filter').value = '';
     $('build').textContent = 'Загрузка проекта…';
+    $('project-counts').hidden = true;
     try {
       const loaded = await loadManifest(source);
       if (stamp !== navigation) return;
@@ -235,6 +236,16 @@ function drawDownloads() {
   const sourceDate = manifest.source_date || manifest.imported_at;
   const date = sourceDate ? new Date(sourceDate).toLocaleString('ru-RU') : 'дата не указана';
   $('build').textContent = 'Версия ' + (external ? manifest.tag : manifest.id.slice(0, 8)) + ' · Данные от ' + date;
+  const counts = $('project-counts');
+  counts.replaceChildren(node('span', 'Категории', 'project-count-label'), ...[['geosite', 'GeoSite'], ['geoip', 'GeoIP']].map(([type, label]) => {
+    const count = Object.keys(manifest.categories[type]).length;
+    const badge = node('span', label + ' · ', 'project-count');
+    const number = count.toLocaleString('ru-RU');
+    badge.append(node('strong', number));
+    badge.setAttribute('aria-label', label + ', категорий: ' + number);
+    return badge;
+  }));
+  counts.hidden = false;
   $('downloads').replaceChildren();
   $('install-actions').replaceChildren();
   $('download-menu').open = false;
