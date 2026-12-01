@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAT · Каталог правил</title>
+<style>
+  :root{color-scheme:dark;font:16px system-ui;color:#f6e5f1;background:#15101b}
+  main{max-width:1000px;margin:auto;padding:20px}
+  h1{margin-bottom:8px} a{color:#ffaace}
+  input,select{background:#211728;color:inherit;border:1px solid #68415f;border-radius:6px;padding:8px;font:inherit}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+  #filter{flex:1;min-width:170px}
+  article{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border-bottom:1px solid #4f344c;overflow-wrap:anywhere}
+  small{color:#d8b8d2}.files{display:flex;flex-wrap:wrap;gap:12px}
+  @media(max-width:500px){article{grid-template-columns:1fr}}
+</style>
+<main>
+  <h1 id="title">Каталог правил DAT</h1>
+  <p><a id="source">Исходный релиз</a> · <a href="./geosite.dat">geosite.dat</a> · <a href="./geoip.dat">geoip.dat</a> · <a href="./LICENSE.txt">Лицензия источника</a></p>
+  <div class="controls">
+    <select id="kind" aria-label="База"><option value="geosite">GeoSite</option><option value="geoip">GeoIP</option></select>
+    <input id="filter" type="search" aria-label="Поиск категории" placeholder="Поиск категории…">
+  </div>
+  <p id="status" role="status">Загрузка каталога…</p>
+  <div id="rows"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function draw(catalog) {
+  const query = $('filter').value.trim().toLowerCase();
+  const matches = catalog.categories[$('kind').value].filter(row => row.id.includes(query));
+  $('status').textContent = 'Категорий: ' + matches.length;
+  $('rows').replaceChildren(...matches.map(row => {
+    const item = document.createElement('article');
+    const label = document.createElement('span');
+    label.textContent = row.id + ' · ' + row.count.toLocaleString('ru-RU');
+    const files = document.createElement('div');
+    files.className = 'files';
+    for (const [format, path] of Object.entries(row.files)) {
+      const link = document.createElement('a');
+      link.href = './' + path.split('/').map(encodeURIComponent).join('/');
+      link.textContent = '.' + format;
+      files.append(link);
+    }
+    if (row.note) files.textContent = row.note;
+    item.append(label, files);
+    return item;
+  }));
+}
+fetch('./catalog.json').then(response => {
+  if (!response.ok) throw Error('Каталог недоступен');
+  return response.json();
+}).then(catalog => {
+  $('title').textContent = ({runetfreedom:'RunetFreedom Exports',loyalsoldier:'Loyalsoldier Exports'})[catalog.project];
+  $('source').href = catalog.release;
+  $('source').textContent = 'Исходный релиз ' + catalog.tag;
+  $('kind').onchange = $('filter').oninput = () => draw(catalog);
+  draw(catalog);
+}).catch(error => { $('status').textContent = error.message; });
+</script>
+</html>
