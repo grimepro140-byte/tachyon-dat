@@ -47,7 +47,7 @@ aside input,#entry-filter{width:100%}
 .category .size{float:right;font-size:11px;color:#efcee4;margin-left:8px}
 .badge{display:inline-block;border:1px solid currentColor;background:#24172a;margin-left:6px;padding:0 4px;border-radius:4px;font-size:10px}
 .block{color:#ff9ba8}.direct{color:#95e7c3}.proxy{color:#bcb4ff}
-#entries{max-height:59vh;overflow:auto;padding-left:32px}
+#entries{max-height:59vh;overflow:auto;padding-inline-start:max(32px,var(--number-gutter, 32px))}
 #entries li{padding:7px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .rule-flash{animation:rule-flash 1.5s ease-out}
 #categories,#entries{overflow-anchor:none}
@@ -92,3 +92,5 @@ aside input,#entry-filter{width:100%}
   .heading{margin-bottom:6px}
   #tools button,#tools .file{font-size:12px;padding:5px 8px}
 }
+
+#entries li::marker{font-variant-numeric:tabular-nums}

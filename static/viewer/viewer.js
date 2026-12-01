@@ -104,6 +104,7 @@ async function drawEntries(focus) {
     const {values, total, focusIndex} = result;
     offset = result.offset;
     $('entries').start = offset + 1;
+    document.getElementById("entries").style.setProperty("--number-gutter", (String(offset + values.length).length + 2) + "ch");
     $('entries').replaceChildren(...values.map(value => {
       const row = node('li', '');
       row.append(node('code', value));
