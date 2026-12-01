@@ -1,5 +1,4 @@
-# tachyon-dat
-Tachyon GeoSite and GeoIP DAT builds
+# Tachyon GeoSite and GeoIP DAT builds
 
 [Открыть Tachyon DAT Viewer](https://grimepro140-byte.github.io/tachyon-dat/)
 
