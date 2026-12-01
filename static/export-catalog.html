@@ -2,60 +2,336 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DAT · Каталог правил</title>
+<title>Каталог DAT</title>
 <style>
-  :root{color-scheme:dark;font:16px system-ui;color:#f6e5f1;background:#15101b}
-  main{max-width:1000px;margin:auto;padding:20px}
-  h1{margin-bottom:8px} a{color:#ffaace}
-  input,select{background:#211728;color:inherit;border:1px solid #68415f;border-radius:6px;padding:8px;font:inherit}
-  .controls{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
-  #filter{flex:1;min-width:170px}
-  article{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border-bottom:1px solid #4f344c;overflow-wrap:anywhere}
-  small{color:#d8b8d2}.files{display:flex;flex-wrap:wrap;gap:12px}
-  @media(max-width:500px){article{grid-template-columns:1fr}}
+  :root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;color:#f8e6f1;background:#120e1a;--border:#5d3b57;--muted:#d0b1c9;--pink:#ff9cc9}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 86% 0,#352037,transparent 58%)}
+  main{max-width:1440px;margin:auto;padding:clamp(14px,2.2vw,32px)}
+  header,.bar,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+  header{justify-content:space-between;margin-bottom:16px}
+  h1,h2,p{margin:0} h1{font-size:clamp(24px,4vw,39px);letter-spacing:-.04em} h2{font-size:21px;overflow-wrap:anywhere}
+  small,p,#status{color:var(--muted)}
+  a{color:var(--pink)} .release{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:13px}
+  button,input,.download{font:inherit;border:1px solid var(--border);border-radius:6px;color:inherit;background:#211627;padding:8px 11px}
+  button,.download{cursor:pointer;background:#2e1d34} .download{text-decoration:none}
+  button:hover,.download:hover{border-color:var(--pink)}
+  #datDownloads{position:relative}
+  #datDownloads summary{cursor:pointer;background:#2e1d34;border:1px solid var(--border);border-radius:6px;padding:8px 11px}
+  #originalFiles{position:absolute;z-index:2;right:0;min-width:max-content;background:#211727;box-shadow:0 10px 24px #0008}
+  #categoryActions button[aria-expanded=true]{border-color:var(--pink);color:var(--pink)}
+  :focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+  .bar{margin-bottom:12px}
+  .bar button[aria-pressed=true]{background:var(--pink);color:#251420}
+  #status{margin-left:auto;font-size:13px}
+  .workspace{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.35fr);gap:14px;min-height:0}
+  .panel{border:1px solid var(--border);border-radius:10px;background:#211727;padding:16px;min-width:0}
+  aside{display:flex;flex-direction:column;min-height:0}
+  #filter{width:100%;margin-bottom:8px}
+  #rows{overflow:auto;min-height:0;scrollbar-gutter:stable;overscroll-behavior:contain}
+  .category{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px;text-align:left;overflow-wrap:anywhere;background:transparent;border-color:transparent;font-size:13px}
+  .category small{white-space:nowrap} .category[aria-pressed=true]{background:#42243e;box-shadow:inset 3px 0 var(--pink);border-color:#9c5983}
+  .category-head{justify-content:space-between}
+  #categoryActions{gap:6px} #categoryActions button,.format-actions button,.format-actions a{font-size:12px;padding:5px 8px}
+  .detail{overflow:auto} .sub{margin-top:5px;font-size:13px}
+  .format-actions{margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:6px;gap:6px}
+  #preview{margin-top:8px}
+  #preview h3{margin:0;font-size:14px}
+  #preview input{width:100%;margin:8px 0}
+  #rules{max-height:42dvh;overflow:auto;padding-left:34px}
+  #rules li{padding:5px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+  .search-box{margin-bottom:10px}
+  #allQuery{flex:1;min-width:140px}
+  #allResults{max-height:14dvh;overflow:auto}
+  .search-result{padding:5px 0;gap:6px 10px}
+  .search-result code{overflow-wrap:anywhere}
+  .rule-flash{animation:rule-flash 1.5s ease-out}
+  @keyframes rule-flash{from{background:#ff9cc969;box-shadow:inset 3px 0 #ff9cc9}to{background:transparent;box-shadow:inset 3px 0 transparent}}
+  [hidden]{display:none!important}
+  @media(min-width:651px) and (min-height:470px){
+    main{height:100dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr)}
+    .workspace>.panel{min-height:0}
+    .detail{display:flex;flex-direction:column;overflow:hidden}
+    .detail>*{flex-shrink:0}
+    #preview{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+    #preview>*{flex-shrink:0}
+    #rules{flex:1 1 0;min-height:0;max-height:none;margin:8px 0}
+  }
+  @media(max-width:650px){.workspace{grid-template-columns:1fr}#rows{max-height:35dvh}.panel{padding:10px}}
 </style>
 <main>
-  <h1 id="title">Каталог правил DAT</h1>
-  <p><a id="source">Исходный релиз</a> · <a href="./geosite.dat">geosite.dat</a> · <a href="./geoip.dat">geoip.dat</a> · <a href="./LICENSE.txt">Лицензия источника</a></p>
-  <div class="controls">
-    <select id="kind" aria-label="База"><option value="geosite">GeoSite</option><option value="geoip">GeoIP</option></select>
-    <input id="filter" type="search" aria-label="Поиск категории" placeholder="Поиск категории…">
+  <header>
+    <div><h1 id="title">Каталог правил DAT</h1><div class="release"><a id="source">Исходный релиз</a><a href="./LICENSE.txt">Лицензия источника</a></div></div>
+    <details id="datDownloads" hidden><summary>Скачать DAT</summary><div class="actions format-actions" id="originalFiles"></div></details>
+  </header>
+  <section class="panel search-box">
+    <form class="actions" id="allSearch">
+      <input id="allQuery" type="search" aria-label="Домен, IP или CIDR" placeholder="Домен, IP или CIDR" maxlength="253" required>
+      <button>Найти во всех категориях</button>
+    </form>
+    <p id="allStatus" role="status"></p><div id="allResults"></div>
+  </section>
+  <nav class="bar" aria-label="База DAT">
+    <button type="button" data-kind="geosite" aria-pressed="true">GeoSite · домены</button>
+    <button type="button" data-kind="geoip" aria-pressed="false">GeoIP · подсети</button>
+    <span id="status" role="status">Загрузка каталога…</span>
+  </nav>
+  <div class="workspace">
+    <aside class="panel" aria-label="Категории">
+      <input id="filter" type="search" aria-label="Поиск категории" placeholder="Поиск категории…">
+      <div id="rows"></div>
+    </aside>
+    <section class="panel detail">
+      <div class="actions category-head"><h2 id="category">Выберите категорию</h2><div class="actions" id="categoryActions"></div></div>
+      <p class="sub" id="detailStatus"></p>
+      <div class="actions format-actions" id="files" hidden></div>
+      <section id="preview" hidden>
+        <h3>Содержимое категории</h3>
+        <input id="ruleFilter" type="search" aria-label="Поиск записи" placeholder="Поиск домена или сети…">
+        <p id="ruleStatus" role="status"></p>
+        <ol id="rules"></ol>
+        <div class="actions"><button id="rulePrev" type="button">← Назад</button><button id="ruleNext" type="button">Далее →</button></div>
+      </section>
+    </section>
   </div>
-  <p id="status" role="status">Загрузка каталога…</p>
-  <div id="rows"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-function draw(catalog) {
-  const query = $('filter').value.trim().toLowerCase();
-  const matches = catalog.categories[$('kind').value].filter(row => row.id.includes(query));
-  $('status').textContent = 'Категорий: ' + matches.length;
-  $('rows').replaceChildren(...matches.map(row => {
-    const item = document.createElement('article');
-    const label = document.createElement('span');
-    label.textContent = row.id + ' · ' + row.count.toLocaleString('ru-RU');
-    const files = document.createElement('div');
-    files.className = 'files';
-    for (const [format, path] of Object.entries(row.files)) {
-      const link = document.createElement('a');
-      link.href = './' + path.split('/').map(encodeURIComponent).join('/');
-      link.textContent = '.' + format;
-      files.append(link);
-    }
-    if (row.note) files.textContent = row.note;
-    item.append(label, files);
+const tabs = document.querySelectorAll('[data-kind]');
+const formats = {lst:'Список',json:'Правила sing-box',srs:'Двоичные правила sing-box',mrs:'Двоичные правила Mihomo'};
+let catalog, kind = 'geosite', selected = '';
+let previewRequest = 0, ruleOffset = 0, rules = [];
+let globalRequest = 0, previewFromDAT = false, worker, workerId = 0;
+const pending = new Map();
+const rulePageSize = 200;
+function searchDAT(options) {
+  if (!worker) {
+    worker = new Worker('./search-worker.js?v=rule-focus');
+    worker.onmessage = ({data}) => {
+      const request = pending.get(data.id);
+      if (!request) return;
+      pending.delete(data.id);
+      if (data.error) request.reject(Error(data.error));
+      else request.resolve(data);
+    };
+    worker.onerror = () => {
+      for (const request of pending.values()) request.reject(Error('Ошибка поиска по DAT'));
+      pending.clear();
+      worker.terminate();
+      worker = null;
+    };
+  }
+  const id = ++workerId;
+  const version = encodeURIComponent(JSON.stringify(catalog.assets || catalog.tag));
+  const files = {geosite:'./geosite.dat?v=' + version, geoip:'./geoip.dat?v=' + version};
+  return new Promise((resolve, reject) => {
+    pending.set(id, {resolve, reject});
+    worker.postMessage({id, files, ...options});
+  });
+}
+function renderRulePage(page, total, focusIndex = -1) {
+  $('rules').start = ruleOffset + 1;
+  $('rules').replaceChildren(...page.map(rule => {
+    const item = make('li','');
+    item.append(make('code',rule));
     return item;
   }));
+  $('rules').scrollTop = 0;
+  const target = focusIndex >= ruleOffset && $('rules').children[focusIndex - ruleOffset];
+  if (target) {
+    target.classList.add('rule-flash');
+    target.scrollIntoView({block:'nearest'});
+  }
+  $('ruleStatus').textContent = page.length ? (ruleOffset + 1) + '–' + (ruleOffset + page.length) + ' из ' + total : 'Совпадений нет';
+  $('rulePrev').disabled = ruleOffset === 0;
+  $('ruleNext').disabled = ruleOffset + rulePageSize >= total;
+}
+async function drawRules(focus) {
+  const query = $('ruleFilter').value.trim().toLowerCase();
+  if (previewFromDAT) {
+    const request = ++previewRequest;
+    const row = catalog.categories[kind].find(entry => entry.id === selected);
+    $('rulePrev').disabled = $('ruleNext').disabled = true;
+    try {
+      const result = await searchDAT({kind, category:selected, count:row.count, offset:ruleOffset, limit:rulePageSize, filter:query, focus});
+      if (request !== previewRequest) return;
+      ruleOffset = result.offset;
+      $('ruleFilter').disabled = false;
+      renderRulePage(result.values, result.total, result.focusIndex);
+    } catch (error) {
+      if (request === previewRequest) $('ruleStatus').textContent = error.message;
+    }
+    return;
+  }
+  const matches = query ? rules.filter(rule => rule.toLowerCase().includes(query)) : rules;
+  renderRulePage(matches.slice(ruleOffset, ruleOffset + rulePageSize), matches.length);
+}
+async function loadPreview(row, focus) {
+  const request = ++previewRequest;
+  const path = row?.files.lst;
+  previewFromDAT = focus !== undefined;
+  rules = [];
+  ruleOffset = 0;
+  $('preview').hidden = !path && !previewFromDAT;
+  if ($('preview').hidden) return;
+  $('ruleFilter').value = '';
+  $('ruleFilter').disabled = $('rulePrev').disabled = $('ruleNext').disabled = true;
+  $('rules').replaceChildren();
+  $('ruleStatus').textContent = 'Загрузка записей…';
+  if (previewFromDAT) return drawRules(focus);
+  try {
+    const response = await fetch('./' + path.split('/').map(encodeURIComponent).join('/'));
+    if (!response.ok) throw Error('Не удалось загрузить содержимое категории');
+    const content = await response.text();
+    if (request !== previewRequest) return;
+    rules = content.trim().split(/\r?\n/).filter(Boolean);
+    $('ruleFilter').disabled = false;
+    drawRules();
+  } catch (error) {
+    if (request === previewRequest) $('ruleStatus').textContent = error.message;
+  }
+}
+function make(tag, label, cls) {
+  const element = document.createElement(tag);
+  element.textContent = label;
+  if (cls) element.className = cls;
+  return element;
+}
+function copyAction(label, value, accessibleLabel = label) {
+  const copy = make('button', label);
+  copy.type = 'button';
+  copy.setAttribute('aria-label', accessibleLabel);
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(value); copy.textContent = 'Скопировано'; }
+    catch { copy.textContent = 'Копирование недоступно'; }
+    setTimeout(() => { copy.textContent = label; }, 1200);
+  };
+  return copy;
+}
+function draw() {
+  const query = $('filter').value.trim().toLowerCase();
+  const matches = catalog.categories[kind].filter(row => row.id.includes(query));
+  $('status').textContent = 'Категорий: ' + matches.length.toLocaleString('ru-RU');
+  for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.kind === kind));
+  $('rows').replaceChildren(...matches.map(row => {
+    const button = make('button', '', 'category');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(row.id === selected));
+    button.append(make('strong', row.id.toUpperCase()), make('small',row.count.toLocaleString('ru-RU')));
+    button.onclick = () => {
+      const scroll = $('rows').scrollTop;
+      history.replaceState(null, '', '#' + kind + ':' + encodeURIComponent(row.id));
+      select(row.id);
+      $('rows').scrollTop = scroll;
+      $('rows').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      if (matchMedia('(max-width:650px)').matches) $('category').scrollIntoView({block:'nearest'});
+    };
+    return button;
+  }));
+}
+function select(id, focus) {
+  const row = catalog.categories[kind].find(entry => entry.id === id);
+  selected = row?.id || '';
+  draw();
+  $('category').textContent = row ? row.id.toUpperCase() : 'Выберите категорию';
+  $('categoryActions').replaceChildren();
+  if (row) {
+    const ref = kind + ':' + row.id;
+    const url = new URL(location.href);
+    url.hash = kind + ':' + encodeURIComponent(row.id);
+    $('categoryActions').append(copyAction('Копировать ' + ref, ref), copyAction('Ссылка на категорию', url.href));
+  }
+  $('detailStatus').textContent = row ? (row.note || 'Записей: ' + row.count.toLocaleString('ru-RU')) : '';
+  const opening = loadPreview(row, focus);
+  $('files').replaceChildren();
+  $('files').hidden = true;
+  for (const [format, path] of Object.entries(row?.files || {})) {
+    const chip = make('button', '.' + format);
+    chip.type = 'button';
+    chip.title = formats[format] || format;
+    chip.setAttribute('aria-expanded', 'false');
+    const target = $('files');
+    const url = new URL('./' + path.split('/').map(encodeURIComponent).join('/'),location.href);
+    const link = make('a','Скачать .' + format,'download');
+    link.href = url.href;
+    link.download = path.split('/').pop();
+    link.setAttribute('aria-label','Скачать .' + format);
+    const copy = copyAction('Копировать URL', url.href, 'Копировать URL .' + format);
+    chip.onclick = () => {
+      const open = chip.getAttribute('aria-expanded') === 'true';
+      for (const button of $('categoryActions').querySelectorAll('[aria-expanded]')) button.setAttribute('aria-expanded', 'false');
+      chip.setAttribute('aria-expanded', String(!open));
+      target.replaceChildren(link, copy);
+      target.hidden = open;
+    };
+    $('categoryActions').append(chip);
+  }
+  return opening;
+}
+function fromHash() {
+  const [base,id = ''] = location.hash.slice(1).split(':');
+  kind = base === 'geoip' ? 'geoip' : 'geosite';
+  let category = '';
+  try { category = decodeURIComponent(id); } catch {}
+  select(category);
+  $('rows').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 fetch('./catalog.json').then(response => {
   if (!response.ok) throw Error('Каталог недоступен');
   return response.json();
-}).then(catalog => {
+}).then(data => {
+  catalog = data;
   $('title').textContent = ({runetfreedom:'RunetFreedom Exports',loyalsoldier:'Loyalsoldier Exports'})[catalog.project];
+  document.title = $('title').textContent;
   $('source').href = catalog.release;
   $('source').textContent = 'Исходный релиз ' + catalog.tag;
-  $('kind').onchange = $('filter').oninput = () => draw(catalog);
-  draw(catalog);
+  const upstream = {runetfreedom:'runetfreedom/russia-v2ray-rules-dat',loyalsoldier:'Loyalsoldier/v2ray-rules-dat'}[catalog.project];
+  for (const name of ['geosite.dat', 'geoip.dat']) {
+    const link = make('a', name, 'download');
+    link.href = 'https://github.com/' + upstream + '/releases/latest/download/' + name;
+    $('originalFiles').append(link);
+  }
+  $('datDownloads').hidden = false;
+  for (const tab of tabs) tab.onclick = () => {
+    history.replaceState(null, '', '#' + tab.dataset.kind);
+    $('filter').value = '';
+    fromHash();
+    $('rows').scrollTop = 0;
+  };
+  $('filter').oninput = draw;
+  $('allSearch').onsubmit = async event => {
+    event.preventDefault();
+    const request = ++globalRequest;
+    $('allStatus').textContent = 'Поиск по DAT…';
+    $('allResults').replaceChildren();
+    try {
+      const result = await searchDAT({query:$('allQuery').value});
+      if (request !== globalRequest) return;
+      $('allStatus').textContent = result.matches.length ? 'Найдено категорий: ' + result.matches.length : 'Совпадений нет.';
+      $('allResults').replaceChildren(...result.matches.map(match => {
+        const row = make('div','','actions search-result');
+        const open = make('button',match.category.toUpperCase() + ' ↗');
+        open.onclick = async () => {
+          kind = result.kind;
+          $('filter').value = '';
+          history.replaceState(null, '', '#' + kind + ':' + encodeURIComponent(match.category));
+          const opening = select(match.category, match.values[0]);
+          $('rows').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+          $('category').scrollIntoView({block:'nearest'});
+          await opening;
+        };
+        row.append(open, make('small', match.inverse ? 'Исключение GeoIP' : 'Правило'), make('code',match.values[0]));
+        return row;
+      }));
+    } catch (error) {
+      if (request === globalRequest) $('allStatus').textContent = error.message;
+    }
+  };
+  $('ruleFilter').oninput = () => { ruleOffset = 0; drawRules(); };
+  $('rulePrev').onclick = () => { ruleOffset -= rulePageSize; drawRules(); };
+  $('ruleNext').onclick = () => { ruleOffset += rulePageSize; drawRules(); };
+  addEventListener('hashchange',fromHash);
+  fromHash();
 }).catch(error => { $('status').textContent = error.message; });
 </script>
 </html>

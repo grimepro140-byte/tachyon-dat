@@ -19,7 +19,7 @@ def prepare(source, meta, repo):
     assets = {path.name: path.read_bytes() for path in
               (app.APP_DIR / 'static' / 'viewer').iterdir() if path.is_file()}
     assets['.nojekyll'] = b''
-    manifest = {'id': meta['id'], 'imported_at': meta['imported_at'],
+    manifest = {'id': meta['id'], 'imported_at': meta['imported_at'], 'source_date': meta.get('generated_at'),
                 'data': {}, 'files': {}, 'categories': {}}
     for kind in ('geosite', 'geoip'):
         original = kind + '.dat'

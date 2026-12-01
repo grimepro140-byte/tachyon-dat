@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           case "${GITHUB_REPOSITORY##*/}" in
-            tachyon-dat) project=tachyon ;;
+            tachyon-dat) project=all ;;
             runetfreedom-exports) project=runetfreedom ;;
             loyalsoldier-exports) project=loyalsoldier ;;
             *) echo "Unsupported repository: $GITHUB_REPOSITORY"; exit 1 ;;

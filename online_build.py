@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import ipaddress
 import json
@@ -72,7 +73,7 @@ def export_category(item, kind, site):
             re.fullmatch(r'[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*', value)
             for entries in values.values() for value in entries)):
         mrs = source.with_suffix('.mrs')
-        mrs_input = site.parent / 'mrs-input.txt'
+        mrs_input = site / '.mrs-input.txt'
         if kind == 'geoip':
             mrs_input.write_text('\n'.join(cidrs) + '\n', encoding='utf-8')
         else:
@@ -98,26 +99,34 @@ def published_manifest(name):
     return {}
 
 
-def export_upstream(project, site):
+def export_upstream(project, site, *, force=False):
     from dat_reader import read_dat
 
     repo = REPOS[project]
+    template = ROOT / 'static' / 'export-catalog.html'
+    search_worker = ROOT / 'static' / 'viewer' / 'search-worker.js'
+    template_digest = hashlib.sha256(template.read_bytes() + search_worker.read_bytes()).hexdigest()
+    token = os.environ.get('GH_TOKEN')
+    api_headers = {'Authorization': 'Bearer ' + token} if token else {}
     with httpx.Client(timeout=120, follow_redirects=True) as client:
-        response = client.get(f'https://api.github.com/repos/{repo}/releases/latest')
+        response = client.get(f'https://api.github.com/repos/{repo}/releases/latest', headers=api_headers)
         response.raise_for_status()
         release = response.json()
         assets = {asset['name']: asset for asset in release['assets']}
         fingerprint = {f'{kind}.dat': [assets[f'{kind}.dat'][key] for key in ('id', 'updated_at', 'size')]
                        for kind in ('geosite', 'geoip')}
-        if published_manifest('catalog.json').get('assets') == fingerprint:
+        published = published_manifest('catalog.json')
+        if not force and published.get('assets') == fingerprint and published.get('template_sha256') == template_digest:
             print('Source DAT assets unchanged')
             return False
         catalog = {'project': project, 'release': release['html_url'], 'tag': release['tag_name'],
-                   'assets': fingerprint, 'categories': {}}
+                   'assets': fingerprint, 'template_sha256': template_digest, 'categories': {},
+                   'source_date': max(assets[f'{kind}.dat']['updated_at'] for kind in ('geosite', 'geoip'))}
         license_response = client.get(f'https://api.github.com/repos/{repo}/license',
-                                      headers={'Accept': 'application/vnd.github.raw+json'})
+                                      headers={**api_headers, 'Accept': 'application/vnd.github.raw+json'})
         license_response.raise_for_status()
         (site / 'LICENSE.txt').write_bytes(license_response.content)
+        site.mkdir(parents=True, exist_ok=True)
         for kind in ('geosite', 'geoip'):
             name = kind + '.dat'
             asset = assets[name]
@@ -132,11 +141,13 @@ def export_upstream(project, site):
             (site / kind).mkdir()
             catalog['categories'][kind] = [export_category(item, kind, site) for item in read_dat(dat, kind)]
     write_json(site / 'catalog.json', catalog)
-    shutil.copyfile(ROOT / 'static' / 'export-catalog.html', site / 'index.html')
+    (site / '.mrs-input.txt').unlink(missing_ok=True)
+    shutil.copyfile(template, site / 'index.html')
+    shutil.copyfile(search_worker, site / 'search-worker.js')
     return True
 
 
-def export_tachyon(site, repo):
+def export_tachyon(site, repo, *, force=False):
     os.environ.setdefault('ADMIN_TOKEN', 'ci')
     os.environ['DATA_DIR'] = str(site.parent / 'tachyon-data')
     os.environ['SINGBOX_BIN'] = 'sing-box'
@@ -174,7 +185,7 @@ def export_tachyon(site, repo):
         remote_assets = {asset['name']: asset.get('digest') for asset in response.json().get('assets', [])} if response.status_code == 200 else {}
     same_dat = all(remote_assets.get(app.export_name(kind + '.dat')) ==
                    'sha256:' + meta['files'][kind + '.dat']['sha256'] for kind in ('geosite', 'geoip'))
-    if same_dat and published_manifest('build.json').get('id') == meta['id']:
+    if not force and same_dat and published_manifest('build.json').get('id') == meta['id']:
         print('Tachyon DAT assets unchanged')
         return False
     if not same_dat:
@@ -185,13 +196,21 @@ def export_tachyon(site, repo):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('project', choices=(*REPOS, 'tachyon'))
+    parser.add_argument('project', choices=(*REPOS, 'tachyon', 'all'))
     parser.add_argument('site', type=Path)
     args = parser.parse_args()
     site = args.site.resolve()
     site.mkdir(parents=True)
-    changed = (export_tachyon(site, os.environ['GITHUB_REPOSITORY']) if args.project == 'tachyon'
-               else export_upstream(args.project, site))
+    if args.project == 'all':
+        with ThreadPoolExecutor(max_workers=len(REPOS)) as pool:
+            builds = [pool.submit(export_upstream, project, site / project, force=True) for project in REPOS]
+            for build in builds:
+                build.result()
+        changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'], force=True)
+    elif args.project == 'tachyon':
+        changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'])
+    else:
+        changed = export_upstream(args.project, site)
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
             output.write(f'changed={str(changed).lower()}\n')

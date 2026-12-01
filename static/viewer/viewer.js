@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const pageSize = 200;
-const worker = new Worker('./search-worker.js?v=projects');
+const worker = new Worker('./search-worker.js?v=unified');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
 const upstreamRepos = {
@@ -29,6 +29,12 @@ function copyButton(text, value) {
     setTimeout(() => { el.textContent = text; }, 1200);
   });
   return el;
+}
+function centerInList(list, row) {
+  if (!row || !list.clientHeight) return;
+  const box = list.getBoundingClientRect();
+  const item = row.getBoundingClientRect();
+  list.scrollTop += item.top - box.top - list.clientTop - (list.clientHeight - item.height) / 2;
 }
 function request(options) {
   const id = ++requestId;
@@ -108,7 +114,7 @@ async function drawEntries(focus) {
       const rule = $('entries').children[focusIndex - offset];
       if (rule) {
         rule.classList.add('rule-flash');
-        rule.scrollIntoView({block:'nearest'});
+        centerInList($('entries'), rule);
       }
     }
     $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' + (item.note ? ' · ' + item.note : '') : 'Совпадений нет.';
@@ -140,7 +146,7 @@ function projectHash(source, type, id = '') {
 async function loadManifest(source) {
   if (manifests.has(source)) return manifests.get(source);
   const external = source !== 'tachyon';
-  const base = external ? new URL('https://grimepro140-byte.github.io/' + source + '-exports/') : new URL('./', location.href);
+  const base = new URL(external ? './' + source + '/' : './', location.href);
   const response = await fetch(new URL(external ? 'catalog.json' : 'build.json', base), {cache:'no-cache'});
   if (!response.ok) throw Error('Нет опубликованной сборки проекта');
   const data = await response.json();
@@ -149,7 +155,7 @@ async function loadManifest(source) {
     return data;
   }
   if (data.project !== source) throw Error('Каталог относится к другому проекту');
-  const result = {tag:data.tag, data:{}, files:{}, categories:{}};
+  const result = {tag:data.tag, source_date:data.source_date, data:{}, files:{}, categories:{}};
   for (const type of ['geosite', 'geoip']) {
     const name = type + '.dat';
     const asset = new URL(name, base);
@@ -200,7 +206,7 @@ async function readHash() {
     }
   }
   const opening = select(type, id, true);
-  $('categories').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+  centerInList($('categories'), $('categories').querySelector('[aria-pressed=true]'));
   await opening;
 }
 function drawInstallCommand(files) {
@@ -226,8 +232,9 @@ function drawInstallCommand(files) {
 }
 function drawDownloads() {
   const external = project !== 'tachyon';
-  const date = new Date(manifest.imported_at).toLocaleString('ru-RU');
-  $('build').textContent = external ? 'Исходный релиз ' + manifest.tag : 'Сборка ' + manifest.id.slice(0, 8) + ' · ' + date;
+  const sourceDate = manifest.source_date || manifest.imported_at;
+  const date = sourceDate ? new Date(sourceDate).toLocaleString('ru-RU') : 'дата не указана';
+  $('build').textContent = 'Версия ' + (external ? manifest.tag : manifest.id.slice(0, 8)) + ' · Данные от ' + date;
   $('downloads').replaceChildren();
   $('install-actions').replaceChildren();
   $('download-menu').open = false;
@@ -287,7 +294,7 @@ async function start() {
         row.append(button(match.category.toUpperCase() + ' ↗', async () => {
           $('filter').value = '';
           const opening = select(result.kind, match.category, false, match.values[0]);
-          $('categories').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+          centerInList($('categories'), $('categories').querySelector('[aria-pressed=true]'));
           $('detail').scrollIntoView({block:'nearest'});
           await opening;
         }), node('small', '  Совпадений: ' + match.total + (match.inverse ? ' · исключения GeoIP' : '')), ...match.values.map(value => node('code', value)));
