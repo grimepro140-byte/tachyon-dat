@@ -285,7 +285,9 @@ def update():
     state.update(running=True, error=None, message='Проверка последнего релиза Tachyon…')
     try:
         with httpx.Client(follow_redirects=True, timeout=120, headers={'User-Agent': 'Tachyon-Release-Center/1.0'}) as client:
-            release = client.get(f'https://api.github.com/repos/{REPO}/releases/latest')
+            runner_token = os.environ.get('GH_TOKEN') if os.environ.get('GITHUB_ACTIONS') == 'true' else None
+            release_headers = {'Authorization': f'Bearer {runner_token}'} if runner_token else {}
+            release = client.get(f'https://api.github.com/repos/{REPO}/releases/latest', headers=release_headers)
             release.raise_for_status()
             assets = {a['name']: a for a in release.json()['assets']}
             if 'catalog.json' not in assets:
