@@ -297,12 +297,12 @@ class GitHubService:
             with self.mutex:
                 self.job['running'] = False
 
-    def publish_files(self, repo, output, notes):
+    def publish_files(self, repo, output, notes, *, check_push=True):
         validate_repo(repo)
         prefix = '/repos/' + repo
         with self.client() as client:
             info = self.checked(client.get(prefix))
-            if info['private'] or not info.get('permissions', {}).get('push'):
+            if info['private'] or (check_push and not info.get('permissions', {}).get('push')):
                 raise RuntimeError('Для публикации нужен публичный репозиторий с правом записи')
             commits = client.get(prefix + '/commits', params={'per_page': 1})
             if commits.status_code in (404, 409):

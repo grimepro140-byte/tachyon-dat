@@ -85,7 +85,7 @@ def export_category(item, kind, site):
 
 def published_manifest(name):
     repo = os.environ.get('GITHUB_REPOSITORY')
-    if not repo:
+    if not repo or os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch':
         return {}
     owner, repository = repo.split('/')
     try:
@@ -168,7 +168,18 @@ def export_tachyon(site, repo):
         def token(self):
             return os.environ['GH_TOKEN']
 
-    ActionsGitHub(site.parent / 'github').publish_files(repo, output, MARKER + '\n' + notes)
+    service = ActionsGitHub(site.parent / 'github')
+    with service.client() as client:
+        response = client.get(f'/repos/{repo}/releases/tags/tachyon-dat')
+        remote_assets = {asset['name']: asset.get('digest') for asset in response.json().get('assets', [])} if response.status_code == 200 else {}
+    same_dat = all(remote_assets.get(app.export_name(kind + '.dat')) ==
+                   'sha256:' + meta['files'][kind + '.dat']['sha256'] for kind in ('geosite', 'geoip'))
+    if same_dat and published_manifest('build.json').get('id') == meta['id']:
+        print('Tachyon DAT assets unchanged')
+        return False
+    if not same_dat:
+        # Installation tokens omit the user-specific permissions object.
+        service.publish_files(repo, output, MARKER + '\n' + notes, check_push=False)
     return True
 
 
