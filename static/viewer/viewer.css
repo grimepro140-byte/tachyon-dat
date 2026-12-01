@@ -49,6 +49,8 @@ aside input,#entry-filter{width:100%}
 .block{color:#ff9ba8}.direct{color:#95e7c3}.proxy{color:#bcb4ff}
 #entries{max-height:59vh;overflow:auto;padding-left:32px}
 #entries li{padding:7px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.rule-flash{animation:rule-flash 1.5s ease-out}
+@keyframes rule-flash{from{background:#ff9cc969;box-shadow:inset 3px 0 #ff9cc9}to{background:transparent;box-shadow:inset 3px 0 transparent}}
 #pager{justify-content:space-between}
 #matches>div{border-top:1px solid var(--border);padding:8px 0}
 #matches code{display:block;margin-top:5px;overflow-wrap:anywhere}

@@ -25,9 +25,11 @@ function parseDAT(bytes) {
   const categories = new Map();
   for (const [field, value] of fields(bytes)) {
     if (field !== 1) continue;
-    const header = fields(value).next().value;
-    if (header?.[0] !== 1) throw Error('В DAT отсутствует имя категории');
-    categories.set(decoder.decode(header[1]).toLowerCase(), value);
+    for (const [part, name] of fields(value)) {
+      if (part !== 1) continue;
+      categories.set(decoder.decode(name).toLowerCase(), value);
+      break;
+    }
   }
   return categories;
 }
@@ -91,10 +93,21 @@ function domainMatcher(query) {
       (!query.includes('.') && domain.includes(query));
   };
 }
+function parseQuery(input) {
+  let query = input.toLowerCase().trim().replace(/\.$/, '');
+  const network = parseNetwork(query);
+  if (!network) {
+    if (!/^[\p{L}\p{N}_.-]+$/u.test(query)) throw Error('Введите домен, IP-адрес или CIDR');
+    if (/[^\x00-\x7f]/.test(query)) query = new URL('http://' + query).hostname;
+  }
+  return {kind: network ? 'geoip' : 'geosite',
+          match: network ? entry => overlaps(entry, network) : domainMatcher(query)};
+}
 function load(url) {
   if (!loaded.has(url)) {
     const pending = fetch(url).then(response => {
       if (!response.ok) throw Error('Не удалось загрузить данные сборки');
+      if (!url.split('?')[0].endsWith('.gz')) return response.arrayBuffer();
       return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     }).then(buffer => parseDAT(new Uint8Array(buffer)));
     loaded.set(url, pending);
@@ -106,14 +119,7 @@ self.onmessage = async ({data: request}) => {
   const {id, files} = request;
   try {
     if (request.query !== undefined) {
-      let query = request.query.toLowerCase().trim().replace(/\.$/,'');
-      const network = parseNetwork(query);
-      const kind = network ? 'geoip' : 'geosite';
-      if (!network) {
-        if (!/^[\p{L}\p{N}_.-]+$/u.test(query)) throw Error('Введите домен, IP-адрес или CIDR');
-        if (/[^\x00-\x7f]/.test(query)) query = new URL('http://' + query).hostname;
-      }
-      const match = network ? entry => overlaps(entry, network) : domainMatcher(query);
+      const {kind, match} = parseQuery(request.query);
       const matches = [];
       for (const [category, data] of await load(files[kind])) {
         let total = 0;
@@ -121,7 +127,10 @@ self.onmessage = async ({data: request}) => {
         for (const entry of entries(data, kind)) if (match(entry)) {
           if (++total <= 20) values.push(entry.value);
         }
-        if (total) matches.push({category, total, values});
+        if (total) {
+          const inverse = kind === 'geoip' && [...fields(data)].some(([field, value]) => field === 3 && value === 1);
+          matches.push({category, total, values, inverse});
+        }
       }
       self.postMessage({id, kind, matches});
     } else {
@@ -130,13 +139,34 @@ self.onmessage = async ({data: request}) => {
       if (!data) throw Error('Категория отсутствует в сборке');
       const values = [];
       let total = 0;
-      for (const {value} of entries(data, kind)) {
-        if (filter && !value.toLowerCase().includes(filter)) continue;
-        if (total >= offset && values.length < limit) values.push(value);
-        total++;
-        if (!filter && values.length === limit) break;
+      let semantic;
+      if (filter) {
+        try {
+          const parsed = parseQuery(filter);
+          if (parsed.kind === kind) semantic = parsed.match;
+        } catch {}
       }
-      self.postMessage({id, values, total: filter ? total : request.count});
+      let firstMatch = -1;
+      let pageOffset = offset;
+      for (const entry of entries(data, kind)) {
+        const {value} = entry;
+        if (filter && !value.toLowerCase().includes(filter) && !semantic?.(entry)) continue;
+        if (request.focus !== undefined && firstMatch < 0 && value === request.focus) {
+          firstMatch = total;
+          pageOffset = Math.floor(total / limit) * limit;
+        }
+        if (request.focus === undefined && total >= offset && values.length < limit) values.push(value);
+        total++;
+        if (!filter && request.focus === undefined && values.length === limit) break;
+      }
+      if (request.focus !== undefined) {
+        let index = 0;
+        for (const {value} of entries(data, kind)) {
+          if (index++ >= pageOffset) values.push(value);
+          if (values.length === limit) break;
+        }
+      }
+      self.postMessage({id, values, offset:pageOffset, focusIndex:firstMatch, total: filter || request.focus !== undefined ? total : request.count});
     }
   } catch (error) {
     self.postMessage({id, error: error.message});

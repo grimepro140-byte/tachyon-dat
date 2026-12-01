@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const pageSize = 200;
-const worker = new Worker('./search-worker.js');
+const worker = new Worker('./search-worker.js?v=rule-focus');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
 let manifest, kind = 'geosite', category = '', offset = 0;
@@ -57,7 +57,7 @@ function drawCategories() {
     return el;
   }));
 }
-function select(nextKind, id = '', fromHash = false) {
+function select(nextKind, id = '', fromHash = false, focus) {
   kind = nextKind;
   category = Object.hasOwn(manifest.categories[kind], id) ? id : '';
   document.querySelector('.workspace').classList.toggle('has-category', Boolean(category));
@@ -65,9 +65,9 @@ function select(nextKind, id = '', fromHash = false) {
   $('entry-filter').value = '';
   if (!fromHash) history.replaceState(null, '', '#' + kind + (category ? ':' + category : ''));
   drawCategories();
-  return drawEntries();
+  return drawEntries(focus);
 }
-async function drawEntries() {
+async function drawEntries(focus) {
   const stamp = ++selection;
   const item = manifest.categories[kind][category];
   $('title').textContent = item ? category.toUpperCase() : 'Выберите категорию';
@@ -87,8 +87,10 @@ async function drawEntries() {
     $('tools').append(link);
   }
   try {
-    const {values, total} = await request({kind, category, count: item.count, offset, limit: pageSize, filter: $('entry-filter').value.trim().toLowerCase()});
+    const result = await request({kind, category, count: item.count, offset, limit: pageSize, filter: $('entry-filter').value.trim().toLowerCase(), focus});
     if (stamp !== selection) return;
+    const {values, total, focusIndex} = result;
+    offset = result.offset;
     $('entries').start = offset + 1;
     $('entries').replaceChildren(...values.map(value => {
       const row = node('li', '');
@@ -96,6 +98,13 @@ async function drawEntries() {
       return row;
     }));
     $('entries').scrollTop = 0;
+    if (focusIndex >= offset) {
+      const rule = $('entries').children[focusIndex - offset];
+      if (rule) {
+        rule.classList.add('rule-flash');
+        rule.scrollIntoView({block:'nearest'});
+      }
+    }
     $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' : 'Совпадений нет.';
     $('range').textContent = (offset + 1) + '–' + Math.min(total, offset + pageSize) + ' из ' + total;
     $('pager').hidden = total <= pageSize;
@@ -191,11 +200,12 @@ async function start() {
       $('notice').textContent = result.matches.length ? 'Найдено категорий: ' + result.matches.length : 'Совпадений нет.';
       $('matches').replaceChildren(...result.matches.map(match => {
         const row = node('div', '');
-        row.append(button(match.category.toUpperCase() + ' ↗', () => {
+        row.append(button(match.category.toUpperCase() + ' ↗', async () => {
           $('filter').value = '';
-          select(result.kind, match.category);
+          const opening = select(result.kind, match.category, false, match.values[0]);
           $('categories').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
           $('detail').scrollIntoView({block:'nearest'});
+          await opening;
         }), node('small', '  Совпадений: ' + match.total), ...match.values.map(value => node('code', value)));
         return row;
       }));
