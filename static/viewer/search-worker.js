@@ -104,16 +104,21 @@ function parseQuery(input) {
           match: network ? entry => overlaps(entry, network) : domainMatcher(query)};
 }
 function load(url) {
-  if (!loaded.has(url)) {
-    const pending = fetch(url).then(response => {
-      if (!response.ok) throw Error('Не удалось загрузить данные сборки');
-      if (!url.split('?')[0].endsWith('.gz')) return response.arrayBuffer();
-      return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    }).then(buffer => parseDAT(new Uint8Array(buffer)));
+  if (loaded.has(url)) {
+    const pending = loaded.get(url);
+    loaded.delete(url);
     loaded.set(url, pending);
-    pending.catch(() => loaded.delete(url));
+    return pending;
   }
-  return loaded.get(url);
+  const pending = fetch(url).then(response => {
+    if (!response.ok) throw Error('Не удалось загрузить данные сборки');
+    if (!url.split('?')[0].endsWith('.gz')) return response.arrayBuffer();
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }).then(buffer => parseDAT(new Uint8Array(buffer)));
+  loaded.set(url, pending);
+  if (loaded.size > 2) loaded.delete(loaded.keys().next().value);
+  pending.catch(() => { if (loaded.get(url) === pending) loaded.delete(url); });
+  return pending;
 }
 self.onmessage = async ({data: request}) => {
   const {id, files} = request;

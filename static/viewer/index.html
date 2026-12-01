@@ -3,16 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tachyon DAT Viewer</title>
-<link rel="stylesheet" href="./viewer.css?v=rule-focus">
-<script defer src="./viewer.js?v=rule-focus"></script>
+<link rel="stylesheet" href="./viewer.css?v=projects">
+<script defer src="./viewer.js?v=projects"></script>
 <main>
   <header>
     <h1>Tachyon DAT Viewer</h1>
+    <label class="project-picker">Проект
+      <select id="project">
+        <option value="tachyon">Tachyon</option>
+        <option value="runetfreedom">RunetFreedom</option>
+        <option value="loyalsoldier">Loyalsoldier</option>
+      </select>
+    </label>
     <p id="build" role="status">Загрузка сведений о сборке…</p>
     <details id="download-menu" hidden>
       <summary>Скачать DAT</summary>
       <div class="download-panel">
-        <p>Скачайте файл этой сборки или скопируйте постоянную HTTPS-ссылку для автообновления в 3x-ui.</p>
+        <p id="download-description"></p>
         <div id="downloads"></div>
         <div class="vds-install">
           <div class="heading"><h2>Установка на VDS</h2><div id="install-actions"></div></div>

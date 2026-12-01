@@ -50,6 +50,8 @@ aside input,#entry-filter{width:100%}
 #entries{max-height:59vh;overflow:auto;padding-left:32px}
 #entries li{padding:7px 4px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .rule-flash{animation:rule-flash 1.5s ease-out}
+.project-picker{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+.project-picker select{font:inherit;color:#f6dfef;background:#2c1b33;border:1px solid var(--border);border-radius:6px;padding:7px 10px}
 @keyframes rule-flash{from{background:#ff9cc969;box-shadow:inset 3px 0 #ff9cc9}to{background:transparent;box-shadow:inset 3px 0 transparent}}
 #pager{justify-content:space-between}
 #matches>div{border-top:1px solid var(--border);padding:8px 0}

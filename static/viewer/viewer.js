@@ -1,9 +1,14 @@
 const $ = id => document.getElementById(id);
 const pageSize = 200;
-const worker = new Worker('./search-worker.js?v=rule-focus');
+const worker = new Worker('./search-worker.js?v=projects');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
-let manifest, kind = 'geosite', category = '', offset = 0;
+const upstreamRepos = {
+  runetfreedom: 'runetfreedom/russia-v2ray-rules-dat',
+  loyalsoldier: 'Loyalsoldier/v2ray-rules-dat',
+};
+const manifests = new Map();
+let manifest, project = '', navigation = 0, kind = 'geosite', category = '', offset = 0;
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -58,12 +63,13 @@ function drawCategories() {
   }));
 }
 function select(nextKind, id = '', fromHash = false, focus) {
+  if (!manifest) return;
   kind = nextKind;
   category = Object.hasOwn(manifest.categories[kind], id) ? id : '';
   document.querySelector('.workspace').classList.toggle('has-category', Boolean(category));
   offset = 0;
   $('entry-filter').value = '';
-  if (!fromHash) history.replaceState(null, '', '#' + kind + (category ? ':' + category : ''));
+  if (!fromHash) history.replaceState(null, '', projectHash(project, kind, category));
   drawCategories();
   return drawEntries(focus);
 }
@@ -105,7 +111,7 @@ async function drawEntries(focus) {
         rule.scrollIntoView({block:'nearest'});
       }
     }
-    $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' : 'Совпадений нет.';
+    $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' + (item.note ? ' · ' + item.note : '') : 'Совпадений нет.';
     $('range').textContent = (offset + 1) + '–' + Math.min(total, offset + pageSize) + ' из ' + total;
     $('pager').hidden = total <= pageSize;
     $('prev').disabled = offset === 0;
@@ -114,10 +120,10 @@ async function drawEntries(focus) {
     if (stamp === selection) $('count').textContent = error.message;
   }
 }
-async function download(type, file, el) {
+async function download(url, file, el) {
   el.disabled = true;
   try {
-    const response = await fetch(manifest.data[type]);
+    const response = await fetch(url);
     if (!response.ok) throw Error('Не удалось скачать ' + file.name);
     const blob = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).blob();
     const link = node('a', '');
@@ -125,12 +131,77 @@ async function download(type, file, el) {
     link.download = file.name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  } catch (error) { $('build').textContent = error.message; }
+  } catch (error) { if (el.isConnected) $('build').textContent = error.message; }
   finally { el.disabled = false; }
 }
-function readHash() {
-  const [type, id] = location.hash.slice(1).split(':');
-  select(type === 'geoip' ? 'geoip' : 'geosite', id, true);
+function projectHash(source, type, id = '') {
+  return '#' + (source === 'tachyon' ? '' : source + ':') + type + (id ? ':' + encodeURIComponent(id) : '');
+}
+async function loadManifest(source) {
+  if (manifests.has(source)) return manifests.get(source);
+  const external = source !== 'tachyon';
+  const base = external ? new URL('https://grimepro140-byte.github.io/' + source + '-exports/') : new URL('./', location.href);
+  const response = await fetch(new URL(external ? 'catalog.json' : 'build.json', base), {cache:'no-cache'});
+  if (!response.ok) throw Error('Нет опубликованной сборки проекта');
+  const data = await response.json();
+  if (!external) {
+    manifests.set(source, data);
+    return data;
+  }
+  if (data.project !== source) throw Error('Каталог относится к другому проекту');
+  const result = {tag:data.tag, data:{}, files:{}, categories:{}};
+  for (const type of ['geosite', 'geoip']) {
+    const name = type + '.dat';
+    const asset = new URL(name, base);
+    asset.searchParams.set('v', JSON.stringify(data.assets?.[name] || data.tag));
+    result.data[type] = asset.href;
+    result.files[type] = {name, release:'https://github.com/' + upstreamRepos[source] + '/releases/latest/download/' + name};
+    result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
+      item.id, {title:item.id, count:item.count, note:item.note, sources:Object.fromEntries(
+        Object.entries(item.files).map(([format, path]) => [format, new URL(path.split('/').map(encodeURIComponent).join('/'), base).href])
+      )},
+    ]));
+  }
+  manifests.set(source, result);
+  return result;
+}
+async function readHash() {
+  const stamp = ++navigation;
+  const parts = location.hash.slice(1).split(':');
+  const source = Object.hasOwn(upstreamRepos, parts[0]) ? parts.shift() : 'tachyon';
+  const type = parts[0] === 'geoip' ? 'geoip' : 'geosite';
+  let id = '';
+  try { id = decodeURIComponent(parts[1] || ''); } catch {}
+  $('project').value = source;
+  if (!manifest || project !== source) {
+    ++selection;
+    ++search;
+    manifest = null;
+    $('notice').textContent = '';
+    $('matches').replaceChildren();
+    $('categories').replaceChildren();
+    $('entries').replaceChildren();
+    $('tools').replaceChildren();
+    $('count').textContent = '';
+    $('title').textContent = 'Выберите категорию';
+    $('entry-filter').hidden = $('pager').hidden = $('download-menu').hidden = true;
+    document.querySelector('.workspace').classList.remove('has-category');
+    $('filter').value = '';
+    $('build').textContent = 'Загрузка проекта…';
+    try {
+      const loaded = await loadManifest(source);
+      if (stamp !== navigation) return;
+      project = source;
+      manifest = loaded;
+      drawDownloads();
+    } catch (error) {
+      if (stamp === navigation) $('build').textContent = error.message;
+      return;
+    }
+  }
+  const opening = select(type, id, true);
+  $('categories').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+  await opening;
 }
 function drawInstallCommand(files) {
   const quote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -153,12 +224,16 @@ function drawInstallCommand(files) {
   $('install-command').textContent = command;
   $('install-actions').append(copyButton('Копировать команду', command));
 }
-async function start() {
-  const response = await fetch('./build.json', {cache:'no-cache'});
-  if (!response.ok) throw Error('Нет опубликованной сборки');
-  manifest = await response.json();
+function drawDownloads() {
+  const external = project !== 'tachyon';
   const date = new Date(manifest.imported_at).toLocaleString('ru-RU');
-  $('build').textContent = 'Сборка ' + manifest.id.slice(0, 8) + ' · ' + date;
+  $('build').textContent = external ? 'Исходный релиз ' + manifest.tag : 'Сборка ' + manifest.id.slice(0, 8) + ' · ' + date;
+  $('downloads').replaceChildren();
+  $('install-actions').replaceChildren();
+  $('download-menu').open = false;
+  document.querySelector('.vds-install').hidden = external;
+  $('download-description').textContent = external ? 'Ссылки на оригинальные DAT проекта.' :
+    'Скачайте файл этой сборки или скопируйте постоянную HTTPS-ссылку для автообновления в 3x-ui.';
   for (const [type, file] of Object.entries(manifest.files)) {
     const row = node('div', '', 'download-row');
     const title = node('strong', file.name);
@@ -169,8 +244,10 @@ async function start() {
     url.setAttribute('aria-label', 'Постоянная HTTPS-ссылка для ' + file.name);
     url.addEventListener('click', () => url.select());
     const actions = node('div', '', 'controls download-actions');
-    const save = button('Скачать файл', () => download(type, file, save));
-    save.title = 'SHA-256 ' + file.sha256;
+    const dataURL = manifest.data[type];
+    const save = external ? node('a', 'Скачать файл', 'file') : button('Скачать файл', () => download(dataURL, file, save));
+    if (external) save.href = file.release;
+    else save.title = 'SHA-256 ' + file.sha256;
     save.setAttribute('aria-label', 'Скачать ' + file.name);
     const copy = copyButton('Копировать URL', file.release);
     copy.setAttribute('aria-label', 'Копировать URL для ' + file.name);
@@ -178,19 +255,26 @@ async function start() {
     row.append(title, url, actions);
     $('downloads').append(row);
   }
-  drawInstallCommand(Object.values(manifest.files));
+  if (!external) drawInstallCommand(Object.values(manifest.files));
   $('download-menu').hidden = false;
+}
+async function start() {
+  $('project').onchange = () => {
+    history.replaceState(null, '', projectHash($('project').value, kind));
+    readHash();
+  };
   for (const el of document.querySelectorAll('[data-kind]')) el.onclick = () => select(el.dataset.kind);
   $('back-to-categories').onclick = () => {
     select(kind);
     $('filter').focus();
   };
-  $('filter').oninput = drawCategories;
+  $('filter').oninput = () => { if (manifest) drawCategories(); };
   $('entry-filter').oninput = () => { offset = 0; drawEntries(); };
   $('prev').onclick = () => { offset -= pageSize; drawEntries(); };
   $('next').onclick = () => { offset += pageSize; drawEntries(); };
   $('global').onsubmit = async event => {
     event.preventDefault();
+    if (!manifest) return;
     const id = ++search;
     $('notice').textContent = 'Поиск по опубликованной сборке…';
     $('matches').replaceChildren();
@@ -206,7 +290,7 @@ async function start() {
           $('categories').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
           $('detail').scrollIntoView({block:'nearest'});
           await opening;
-        }), node('small', '  Совпадений: ' + match.total), ...match.values.map(value => node('code', value)));
+        }), node('small', '  Совпадений: ' + match.total + (match.inverse ? ' · исключения GeoIP' : '')), ...match.values.map(value => node('code', value)));
         return row;
       }));
     } catch (error) {
@@ -214,6 +298,6 @@ async function start() {
     }
   };
   addEventListener('hashchange', readHash);
-  readHash();
+  await readHash();
 }
 start().catch(error => { $('build').textContent = error.message; });
