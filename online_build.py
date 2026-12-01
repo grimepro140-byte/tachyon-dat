@@ -122,11 +122,11 @@ def export_upstream(project, site, *, force=False):
         catalog = {'project': project, 'release': release['html_url'], 'tag': release['tag_name'],
                    'assets': fingerprint, 'template_sha256': template_digest, 'categories': {},
                    'source_date': max(assets[f'{kind}.dat']['updated_at'] for kind in ('geosite', 'geoip'))}
+        site.mkdir(parents=True, exist_ok=True)
         license_response = client.get(f'https://api.github.com/repos/{repo}/license',
                                       headers={**api_headers, 'Accept': 'application/vnd.github.raw+json'})
         license_response.raise_for_status()
         (site / 'LICENSE.txt').write_bytes(license_response.content)
-        site.mkdir(parents=True, exist_ok=True)
         for kind in ('geosite', 'geoip'):
             name = kind + '.dat'
             asset = assets[name]
