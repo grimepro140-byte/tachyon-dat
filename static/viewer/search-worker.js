@@ -83,7 +83,7 @@ function overlaps(a, b) {
   return true;
 }
 function domainMatcher(query) {
-  const exact = query === 'ru' || query.startsWith('.');
+  const exact = query === 'ru' || query.includes('.');
   const term = query.replace(/^\./, '');
   return ({value}) => {
     const domain = value.toLowerCase().replace(/^\./, '').replace(/\.$/, '');
