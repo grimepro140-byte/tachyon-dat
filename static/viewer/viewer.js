@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const pageSize = 200;
-const worker = new Worker('./search-worker.js?v=unified');
+const worker = new Worker('./search-worker.js?v=literal-domain');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
 const upstreamRepos = {

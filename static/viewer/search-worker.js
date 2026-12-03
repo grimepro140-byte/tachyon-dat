@@ -83,21 +83,18 @@ function overlaps(a, b) {
   return true;
 }
 function domainMatcher(query) {
-  return ({type, value}) => {
-    const domain = value.toLowerCase().replace(/^\.+/, '');
-    if (type === 'keyword') return query.includes(domain);
-    if (type === 'regex') {
-      try { return new RegExp(value).test(query); } catch { return false; }
-    }
-    return query === domain || (type === 'suffix' && query.endsWith('.'+domain)) ||
-      (!query.includes('.') && domain.includes(query));
+  const exact = query === 'ru' || query.startsWith('.');
+  const term = query.replace(/^\./, '');
+  return ({value}) => {
+    const domain = value.toLowerCase().replace(/^\./, '').replace(/\.$/, '');
+    return exact ? domain === term : domain.includes(term);
   };
 }
 function parseQuery(input) {
   let query = input.toLowerCase().trim().replace(/\.$/, '');
   const network = parseNetwork(query);
   if (!network) {
-    if (!/^[\p{L}\p{N}_.-]+$/u.test(query)) throw Error('Введите домен, IP-адрес или CIDR');
+    if (!/[\p{L}\p{N}]/u.test(query) || !/^[\p{L}\p{N}_.-]+$/u.test(query)) throw Error('Введите домен, IP-адрес или CIDR');
     if (/[^\x00-\x7f]/.test(query)) query = new URL('http://' + query).hostname;
   }
   return {kind: network ? 'geoip' : 'geosite',
@@ -155,7 +152,9 @@ self.onmessage = async ({data: request}) => {
       let pageOffset = offset;
       for (const entry of entries(data, kind)) {
         const {value} = entry;
-        if (filter && !value.toLowerCase().includes(filter) && !semantic?.(entry)) continue;
+        if (filter && !(kind === 'geosite' && semantic
+          ? semantic(entry)
+          : value.toLowerCase().includes(filter) || semantic?.(entry))) continue;
         if (request.focus !== undefined && firstMatch < 0 && value === request.focus) {
           firstMatch = total;
           pageOffset = Math.floor(total / limit) * limit;
