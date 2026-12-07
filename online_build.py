@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import hashlib
 import ipaddress
 import json
@@ -159,24 +160,8 @@ def export_upstream(project, site, *, force=False):
     return True
 
 
-def export_tachyon(site, repo, *, force=False):
-    os.environ.setdefault('ADMIN_TOKEN', 'ci')
-    os.environ['DATA_DIR'] = str(site.parent / 'tachyon-data')
-    os.environ['SINGBOX_BIN'] = 'sing-box'
-    import app
-    import viewer_publish
+def add_tachyon_mrs(site, source):
     from dat_reader import read_dat
-    from github_sync import FILES, MARKER, GitHubService
-
-    app.update()
-    if app.state.get('error'):
-        raise RuntimeError(app.state['error'])
-    meta = app.current()
-    source = app.version_path(meta['id'])
-    for name, body in viewer_publish.prepare(source, meta, repo).items():
-        target = site / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(body)
 
     manifest_path = site / 'build.json'
     manifest = json.loads(manifest_path.read_bytes())
@@ -194,6 +179,59 @@ def export_tachyon(site, repo, *, force=False):
             if path:
                 categories[name]['sources']['mrs'] = './' + path
     write_json(manifest_path, manifest)
+
+def reuse_published_tachyon(site, repo):
+    owner, repository = repo.split('/')
+    base = f'https://{owner}.github.io/{repository}/'
+    source = site.parent / 'published-tachyon'
+    source.mkdir()
+    with httpx.Client(timeout=120, follow_redirects=True) as client:
+        response = client.get(base + 'build.json')
+        response.raise_for_status()
+        manifest = response.json()
+        for kind in ('geosite', 'geoip'):
+            path = manifest['data'][kind].removeprefix('./')
+            if not re.fullmatch(r'data/[0-9a-f]{20}-[0-9a-f]{12}-' + kind + r'\.gz', path):
+                raise ValueError(f'Invalid published DAT path: {path}')
+            response = client.get(base + path)
+            response.raise_for_status()
+            body = gzip.decompress(response.content)
+            if hashlib.sha256(body).hexdigest() != manifest['files'][kind]['sha256']:
+                raise ValueError(f'Invalid published DAT checksum: {kind}')
+            (source / (kind + '.dat')).write_bytes(body)
+            target = site / path
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(response.content)
+    for static in (ROOT / 'static' / 'viewer').iterdir():
+        if static.is_file():
+            shutil.copyfile(static, site / static.name)
+    write_json(site / 'build.json', manifest)
+    add_tachyon_mrs(site, source)
+
+
+def export_tachyon(site, repo, *, force=False):
+    os.environ.setdefault('ADMIN_TOKEN', 'ci')
+    os.environ['DATA_DIR'] = str(site.parent / 'tachyon-data')
+    os.environ['SINGBOX_BIN'] = 'sing-box'
+    import app
+    import viewer_publish
+    from github_sync import FILES, MARKER, GitHubService
+
+    app.update()
+    if error := app.state.get('error'):
+        if 'SHA-256 не совпадает' not in error:
+            raise RuntimeError(error)
+        print(f'{error} Using the previously published, verified Tachyon DAT.', flush=True)
+        reuse_published_tachyon(site, repo)
+        return True
+    meta = app.current()
+    source = app.version_path(meta['id'])
+    for name, body in viewer_publish.prepare(source, meta, repo).items():
+        target = site / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+
+    add_tachyon_mrs(site, source)
 
     output = site.parent / 'release'
     output.mkdir()
