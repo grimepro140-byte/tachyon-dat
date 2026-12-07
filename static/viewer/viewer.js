@@ -79,6 +79,16 @@ function select(nextKind, id = '', fromHash = false, focus) {
   drawCategories();
   return drawEntries(focus);
 }
+async function categoryPage(item, start) {
+  const {path, size} = item.pages;
+  const index = Math.floor(start / size);
+  const local = start % size;
+  const response = await fetch(new URL(index + '.json.gz', path), {cache:'force-cache'});
+  if (!response.ok) throw Error('Не удалось загрузить страницу категории');
+  const body = response.body.pipeThrough(new DecompressionStream('gzip'));
+  const values = await new Response(body).json();
+  return {values:values.slice(local, local + pageSize), offset:start, total:item.count, focusIndex:-1};
+}
 async function drawEntries(focus) {
   const stamp = ++selection;
   const item = manifest.categories[kind][category];
@@ -99,7 +109,11 @@ async function drawEntries(focus) {
     $('tools').append(link);
   }
   try {
-    const result = await request({kind, category, count: item.count, offset, limit: pageSize, filter: $('entry-filter').value.trim().toLowerCase(), focus});
+    const filter = $('entry-filter').value.trim().toLowerCase();
+    const options = {kind, category, count:item.count, offset, limit:pageSize, filter, focus};
+    const result = item.pages && !filter && focus === undefined
+      ? await categoryPage(item, offset).catch(() => stamp === selection ? request(options) : null)
+      : await request(options);
     if (stamp !== selection) return;
     const {values, total, focusIndex} = result;
     offset = result.offset;
@@ -152,11 +166,16 @@ async function loadManifest(source) {
   if (!response.ok) throw Error('Нет опубликованной сборки проекта');
   const data = await response.json();
   if (!external) {
+    for (const categories of Object.values(data.categories)) {
+      for (const item of Object.values(categories)) {
+        if (item.pages) item.pages.path = new URL(item.pages.path, base).href;
+      }
+    }
     manifests.set(source, data);
     return data;
   }
   if (data.project !== source) throw Error('Каталог относится к другому проекту');
-  const result = {tag:data.tag, source_date:data.source_date, data:{}, files:{}, categories:{}};
+  const result = {tag:data.tag, source_date:data.source_date, checked_at:data.checked_at, data:{}, files:{}, categories:{}};
   for (const type of ['geosite', 'geoip']) {
     const name = type + '.dat';
     const asset = new URL(name, base);
@@ -164,7 +183,7 @@ async function loadManifest(source) {
     result.data[type] = asset.href;
     result.files[type] = {name, release:'https://github.com/' + upstreamRepos[source] + '/releases/latest/download/' + name};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
-      item.id, {title:item.id, count:item.count, note:item.note, sources:Object.fromEntries(
+      item.id, {title:item.id, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => [format, new URL(path.split('/').map(encodeURIComponent).join('/'), base).href])
       )},
     ]));
@@ -236,7 +255,9 @@ function drawDownloads() {
   const external = project !== 'tachyon';
   const sourceDate = manifest.source_date || manifest.imported_at;
   const date = sourceDate ? new Date(sourceDate).toLocaleString('ru-RU') : 'дата не указана';
-  $('build').textContent = 'Версия ' + (external ? manifest.tag : manifest.id.slice(0, 8)) + ' · Данные от ' + date;
+  const checked = manifest.checked_at ? ' · Проверено ' + new Date(manifest.checked_at).toLocaleString('ru-RU') : '';
+  const status = manifest.stale ? ' · Проверенная сборка: контрольная сумма нового релиза не совпала' : '';
+  $('build').textContent = 'Версия ' + (external ? manifest.tag : manifest.id.slice(0, 8)) + ' · Данные от ' + date + checked + status;
   const counts = $('project-counts');
   counts.replaceChildren(node('span', 'Категории', 'project-count-label'), ...[['geosite', 'GeoSite'], ['geoip', 'GeoIP']].map(([type, label]) => {
     const count = Object.keys(manifest.categories[type]).length;

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import ipaddress
@@ -26,6 +27,28 @@ DOMAIN_KEYS = {'full': 'domain', 'suffix': 'domain_suffix', 'keyword': 'domain_k
 
 def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+
+
+def write_category_pages(site, kind, item, version):
+    count = len(item['entries'])
+    if not count:
+        return None
+    size = 2000
+    key = hashlib.sha256(item['id'].lower().encode()).hexdigest()[:20]
+    folder = Path('category-pages') / version / kind / key
+    (site / folder).mkdir(parents=True, exist_ok=True)
+    for offset in range(0, count, size):
+        values = [entry['value'] for entry in item['entries'][offset:offset + size]]
+        if kind == 'geoip':
+            for index, value in enumerate(values):
+                address, bits = value.rsplit('/', 1)
+                if ':' in address:
+                    address = ':'.join(format(int(group, 16), 'x')
+                                       for group in ipaddress.IPv6Address(address).exploded.split(':'))
+                    values[index] = address + '/' + bits
+        body = json.dumps(values, ensure_ascii=False, separators=(',', ':')).encode()
+        (site / folder / f'{offset // size}.json.gz').write_bytes(gzip.compress(body, compresslevel=5, mtime=0))
+    return {'path': folder.as_posix() + '/', 'size': size}
 
 
 def convert(command, output):
@@ -135,6 +158,7 @@ def export_upstream(project, site, *, force=False):
             return False
         catalog = {'project': project, 'release': release['html_url'], 'tag': release['tag_name'],
                    'assets': fingerprint, 'template_sha256': template_digest, 'categories': {},
+                   'checked_at': datetime.now(timezone.utc).isoformat(),
                    'source_date': max(assets[f'{kind}.dat']['updated_at'] for kind in ('geosite', 'geoip'))}
         site.mkdir(parents=True, exist_ok=True)
         license_response = client.get(f'https://api.github.com/repos/{repo}/license',
@@ -153,22 +177,34 @@ def export_upstream(project, site, *, force=False):
             dat = site / name
             dat.write_bytes(body)
             (site / kind).mkdir()
-            catalog['categories'][kind] = [export_category(item, kind, site) for item in read_dat(dat, kind)]
+            version = hashlib.sha256(body).hexdigest()[:20]
+            categories = []
+            for item in read_dat(dat, kind):
+                category = export_category(item, kind, site)
+                category['pages'] = write_category_pages(site, kind, item, version)
+                categories.append(category)
+            catalog['categories'][kind] = categories
     write_json(site / 'catalog.json', catalog)
     shutil.copyfile(template, site / 'index.html')
     shutil.copyfile(search_worker, site / 'search-worker.js')
     return True
 
 
-def add_tachyon_mrs(site, source):
+def add_tachyon_exports(site, source, *, stale=False):
     from dat_reader import read_dat
 
     manifest_path = site / 'build.json'
     manifest = json.loads(manifest_path.read_bytes())
+    manifest['checked_at'] = datetime.now(timezone.utc).isoformat()
+    manifest['stale'] = stale
     for kind, categories in manifest['categories'].items():
+        version = manifest['files'][kind]['sha256'][:20]
         for item in read_dat(source / (kind + '.dat'), kind):
             name = item['id'].lower()
-            if name not in categories or item.get('inverse') or not item['entries']:
+            if name not in categories:
+                continue
+            categories[name]['pages'] = write_category_pages(site, kind, item, version)
+            if item.get('inverse') or not item['entries']:
                 continue
             if not re.fullmatch(r'[a-z0-9_.!@-]+', name) or name in ('.', '..'):
                 raise ValueError(f'invalid category: {name}')
@@ -206,7 +242,7 @@ def reuse_published_tachyon(site, repo):
         if static.is_file():
             shutil.copyfile(static, site / static.name)
     write_json(site / 'build.json', manifest)
-    add_tachyon_mrs(site, source)
+    add_tachyon_exports(site, source, stale=True)
 
 
 def export_tachyon(site, repo, *, force=False):
@@ -231,7 +267,7 @@ def export_tachyon(site, repo, *, force=False):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(body)
 
-    add_tachyon_mrs(site, source)
+    add_tachyon_exports(site, source)
 
     output = site.parent / 'release'
     output.mkdir()
