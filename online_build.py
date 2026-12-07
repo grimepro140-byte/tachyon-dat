@@ -35,6 +35,30 @@ def convert(command, output):
         raise ValueError(f'empty output: {output}')
 
 
+def export_mrs(name, kind, site, values):
+    if kind == 'geoip':
+        lines = sorted({str(ipaddress.ip_network(value, strict=False)) for value in values['cidr']})
+        mode = 'ipcidr'
+    elif set(values) <= {'full', 'suffix'} and all(
+            re.fullmatch(r'[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*', value)
+            for entries in values.values() for value in entries):
+        lines = sorted(set(values.get('full', ())) | {'+.' + value for value in values.get('suffix', ())})
+        mode = 'domain'
+    else:
+        return None
+    if not lines:
+        return None
+    output = site / kind / (name + '.mrs')
+    output.parent.mkdir(exist_ok=True)
+    source = site / '.mrs-input.txt'
+    try:
+        source.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        convert(['mihomo', 'convert-ruleset', mode, 'text', str(source), str(output)], output)
+    finally:
+        source.unlink(missing_ok=True)
+    return f'{kind}/{output.name}'
+
+
 def export_category(item, kind, site):
     name = item['id'].lower()
     if not re.fullmatch(r'[a-z0-9_.!@-]+', name) or name in ('.', '..'):
@@ -53,12 +77,10 @@ def export_category(item, kind, site):
         cidrs = sorted({str(ipaddress.ip_network(value, strict=False)) for value in values['cidr']})
         rules = {'ip_cidr': cidrs}
         lines = cidrs
-        mrs_mode = 'ipcidr'
     else:
         rules = {DOMAIN_KEYS[key]: sorted(entries) for key, entries in values.items()}
         lines = sorted({(key + ':' if key != 'suffix' else '') + value
                         for key, entries in values.items() for value in entries})
-        mrs_mode = 'domain'
     text.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     files['lst'] = f'{kind}/{text.name}'
 
@@ -69,18 +91,9 @@ def export_category(item, kind, site):
     convert(['sing-box', 'rule-set', 'compile', str(source), '-o', str(srs)], srs)
     files['srs'] = f'{kind}/{srs.name}'
 
-    if kind == 'geoip' or (set(values) <= {'full', 'suffix'} and all(
-            re.fullmatch(r'[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*', value)
-            for entries in values.values() for value in entries)):
-        mrs = source.with_suffix('.mrs')
-        mrs_input = site / '.mrs-input.txt'
-        if kind == 'geoip':
-            mrs_input.write_text('\n'.join(cidrs) + '\n', encoding='utf-8')
-        else:
-            domains = sorted(set(values.get('full', ())) | {'+.' + value for value in values.get('suffix', ())})
-            mrs_input.write_text('\n'.join(domains) + '\n', encoding='utf-8')
-        convert(['mihomo', 'convert-ruleset', mrs_mode, 'text', str(mrs_input), str(mrs)], mrs)
-        files['mrs'] = f'{kind}/{mrs.name}'
+    mrs = export_mrs(name, kind, site, values)
+    if mrs:
+        files['mrs'] = mrs
     return {'id': name, 'count': len(item['entries']), 'files': files}
 
 
@@ -141,7 +154,6 @@ def export_upstream(project, site, *, force=False):
             (site / kind).mkdir()
             catalog['categories'][kind] = [export_category(item, kind, site) for item in read_dat(dat, kind)]
     write_json(site / 'catalog.json', catalog)
-    (site / '.mrs-input.txt').unlink(missing_ok=True)
     shutil.copyfile(template, site / 'index.html')
     shutil.copyfile(search_worker, site / 'search-worker.js')
     return True
@@ -153,6 +165,7 @@ def export_tachyon(site, repo, *, force=False):
     os.environ['SINGBOX_BIN'] = 'sing-box'
     import app
     import viewer_publish
+    from dat_reader import read_dat
     from github_sync import FILES, MARKER, GitHubService
 
     app.update()
@@ -164,6 +177,23 @@ def export_tachyon(site, repo, *, force=False):
         target = site / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(body)
+
+    manifest_path = site / 'build.json'
+    manifest = json.loads(manifest_path.read_bytes())
+    for kind, categories in manifest['categories'].items():
+        for item in read_dat(source / (kind + '.dat'), kind):
+            name = item['id'].lower()
+            if name not in categories or item.get('inverse') or not item['entries']:
+                continue
+            if not re.fullmatch(r'[a-z0-9_.!@-]+', name) or name in ('.', '..'):
+                raise ValueError(f'invalid category: {name}')
+            values = {}
+            for row in item['entries']:
+                values.setdefault(row['type'], set()).add(row['value'])
+            path = export_mrs(name, kind, site, values)
+            if path:
+                categories[name]['sources']['mrs'] = './' + path
+    write_json(manifest_path, manifest)
 
     output = site.parent / 'release'
     output.mkdir()
