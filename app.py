@@ -278,6 +278,34 @@ def download(client, url, maximum=100_000_000):
         return b''.join(chunks)
 
 
+def release_catalog(client, assets, release_headers):
+    data = download(client, assets['catalog.json']['browser_download_url'], 5_000_000)
+
+    def matches_assets(catalog_data):
+        items = json.loads(catalog_data).get('lists', [])
+        return bool(items) and all(
+            re.fullmatch(r'[0-9a-f]{64}', item.get('sha256_srs') or '')
+            and assets.get(item['id'] + '.srs', {}).get('digest') == 'sha256:' + item['sha256_srs']
+            for item in items
+        )
+
+    if matches_assets(data):
+        return data
+
+    # The mutable release tag can contain an old catalog alongside newer assets.
+    response = client.get(f'https://api.github.com/repos/{REPO}/commits/main', headers=release_headers)
+    response.raise_for_status()
+    commit = response.json()['sha']
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('Некорректный идентификатор коммита Tachyon')
+    candidate = download(client, f'https://raw.githubusercontent.com/{REPO}/{commit}/release/catalog.json',
+                         5_000_000)
+    if not matches_assets(candidate):
+        raise ValueError('SHA-256 не совпадает: каталог Tachyon не соответствует файлам релиза')
+    print(f'Using Tachyon catalog from {commit}; all SRS digests match release metadata.', flush=True)
+    return candidate
+
+
 def update():
     if not lock.acquire(blocking=False):
         return
@@ -292,7 +320,7 @@ def update():
             assets = {a['name']: a for a in release.json()['assets']}
             if 'catalog.json' not in assets:
                 raise ValueError('В релизе отсутствует catalog.json')
-            catalog_data = download(client, assets['catalog.json']['browser_download_url'], 5_000_000)
+            catalog_data = release_catalog(client, assets, release_headers)
             catalog = json.loads(catalog_data)
             identity = hashlib.sha256(catalog_data).hexdigest()[:20]
             previous = current()
