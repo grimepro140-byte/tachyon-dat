@@ -202,6 +202,21 @@ def export_upstream(project, site, *, force=False):
         response.raise_for_status()
         release = response.json()
         assets = {asset['name']: asset for asset in release['assets']}
+        required = {'geosite.dat', 'geoip.dat'}
+        if not required.issubset(assets):
+            print(f'{repo}: latest release incomplete, checking recent releases', flush=True)
+            response = client.get(f'https://api.github.com/repos/{repo}/releases',
+                                  params={'per_page': 10}, headers=api_headers)
+            response.raise_for_status()
+            for candidate in response.json():
+                if candidate['draft'] or candidate['prerelease']:
+                    continue
+                files = {a['name']: a for a in candidate['assets'] if a['state'] == 'uploaded'}
+                if required.issubset(files):
+                    release, assets = candidate, files
+                    break
+            else:
+                raise ValueError(f'{repo}: no complete DAT release')
         fingerprint = {f'{kind}.dat': [assets[f'{kind}.dat'][key] for key in ('id', 'updated_at', 'size')]
                        for kind in ('geosite', 'geoip')}
         published = published_manifest('catalog.json')
