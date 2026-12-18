@@ -83,7 +83,7 @@ def export_mrs(name, kind, site, values):
     return f'{kind}/{output.name}'
 
 
-def export_category(item, kind, site):
+def export_category(item, kind, site, *, compile_rules=True):
     name = item['id'].lower()
     if not re.fullmatch(r'[a-z0-9_.!@-]+', name) or name in ('.', '..'):
         raise ValueError(f'invalid category: {name}')
@@ -111,6 +111,8 @@ def export_category(item, kind, site):
     source = folder / (name + '.json')
     write_json(source, {'version': 3, 'rules': [rules]})
     files['json'] = f'{kind}/{source.name}'
+    if not compile_rules:
+        return {'id': name, 'count': len(item['entries']), 'files': files}
     srs = source.with_suffix('.srs')
     convert(['sing-box', 'rule-set', 'compile', str(source), '-o', str(srs)], srs)
     files['srs'] = f'{kind}/{srs.name}'
@@ -146,7 +148,7 @@ def build_categories(site, catalog, kind, body):
     version = hashlib.sha256(body).hexdigest()[:20]
     categories = []
     for item in read_dat(dat, kind):
-        category = export_category(item, kind, site)
+        category = export_category(item, kind, site, compile_rules=catalog['project'] != 'roscomvpn')
         category['pages'] = write_category_pages(site, kind, item, version)
         categories.append(category)
     catalog['categories'][kind] = categories
@@ -180,6 +182,17 @@ def export_roscomvpn(site):
             if digest != checksum.text.split()[0].lower():
                 raise ValueError(f'RoscomVPN checksum mismatch: {name}')
             build_categories(site, catalog, kind, body)
+            (site / name).unlink()
+            tree = client.get(f'https://api.github.com/repos/{repo}/git/trees/master',
+                              params={'recursive': 1}, headers=headers)
+            tree.raise_for_status()
+            paths = {entry['path'] for entry in tree.json()['tree'] if entry['type'] == 'blob'}
+            formats = {'mrs': 'mihomo', 'srs': 'sing-box', 'txt': 'text'}
+            for category in catalog['categories'][kind]:
+                for extension, folder in formats.items():
+                    path = f"release/{folder}/{category['id']}.{extension}"
+                    if path in paths:
+                        category['files'][extension] = f'https://raw.githubusercontent.com/{repo}/master/{path}'
             if not catalog['categories'][kind]:
                 raise ValueError(f'Empty RoscomVPN database: {name}')
             catalog['assets'][name] = [sha, date, len(body)]

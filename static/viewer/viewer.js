@@ -185,10 +185,18 @@ async function loadManifest(source) {
     const release = source === 'roscomvpn'
       ? 'https://raw.githubusercontent.com/' + upstreamRepos[source] + type + '/master/release/' + name
       : 'https://github.com/' + upstreamRepos[source] + '/releases/latest/download/' + name;
+    if (source === 'roscomvpn') {
+      result.data[type] = release.replace('/master/', '/' + data.assets[name][0] + '/');
+    }
     result.files[type] = {name, release};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
       item.id, {title:item.id, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
-        Object.entries(item.files).map(([format, path]) => [format, new URL(path.split('/').map(encodeURIComponent).join('/'), base).href])
+        Object.entries(item.files).map(([format, path]) => {
+          if (source === 'roscomvpn' && path.startsWith('https://raw.githubusercontent.com/hydraponique/')) {
+            return [format, path];
+          }
+          return [format, new URL(path.split('/').map(encodeURIComponent).join('/'), base).href];
+        })
       )},
     ]));
   }
