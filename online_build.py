@@ -136,9 +136,61 @@ def published_manifest(name):
     return {}
 
 
-def export_upstream(project, site, *, force=False):
+def build_categories(site, catalog, kind, body):
     from dat_reader import read_dat
 
+    name = kind + '.dat'
+    dat = site / name
+    dat.write_bytes(body)
+    (site / kind).mkdir()
+    version = hashlib.sha256(body).hexdigest()[:20]
+    categories = []
+    for item in read_dat(dat, kind):
+        category = export_category(item, kind, site)
+        category['pages'] = write_category_pages(site, kind, item, version)
+        categories.append(category)
+    catalog['categories'][kind] = categories
+
+
+def export_roscomvpn(site):
+    site.mkdir(exist_ok=True)
+    catalog = {'project': 'roscomvpn', 'categories': {}, 'assets': {}}
+    dates = []
+    versions = []
+    token = os.environ.get('GH_TOKEN')
+    headers = {'Authorization': 'Bearer ' + token} if token else {}
+    with httpx.Client(timeout=120, follow_redirects=True) as client:
+        for kind, label in [('geosite', 'GeoSite'), ('geoip', 'GeoIP')]:
+            repo = 'hydraponique/roscomvpn-' + kind
+            name = kind + '.dat'
+            response = client.get(f'https://api.github.com/repos/{repo}/commits',
+                                  params={'sha': 'master', 'path': 'release/' + name, 'per_page': 1},
+                                  headers=headers)
+            response.raise_for_status()
+            commit = response.json()[0]
+            sha = commit['sha']
+            date = commit['commit']['committer']['date']
+            url = f'https://raw.githubusercontent.com/{repo}/{sha}/release/{name}'
+            checksum = client.get(url + '.sha256')
+            checksum.raise_for_status()
+            response = client.get(url)
+            response.raise_for_status()
+            body = response.content
+            digest = hashlib.sha256(body).hexdigest()
+            if digest != checksum.text.split()[0].lower():
+                raise ValueError(f'RoscomVPN checksum mismatch: {name}')
+            build_categories(site, catalog, kind, body)
+            if not catalog['categories'][kind]:
+                raise ValueError(f'Empty RoscomVPN database: {name}')
+            catalog['assets'][name] = [sha, date, len(body)]
+            dates.append(date)
+            versions.append(f'{label} {date[:10]}')
+    catalog.update(tag=' · '.join(versions), source_date=max(dates),
+                   checked_at=datetime.now(timezone.utc).isoformat())
+    write_json(site / 'catalog.json', catalog)
+
+
+def export_upstream(project, site, *, force=False):
     repo = REPOS[project]
     template = ROOT / 'static' / 'export-catalog.html'
     search_worker = ROOT / 'static' / 'viewer' / 'search-worker.js'
@@ -174,16 +226,7 @@ def export_upstream(project, site, *, force=False):
             if len(body) != asset['size'] or (asset.get('digest') and
                     asset['digest'] != 'sha256:' + hashlib.sha256(body).hexdigest()):
                 raise ValueError(f'upstream asset mismatch: {name}')
-            dat = site / name
-            dat.write_bytes(body)
-            (site / kind).mkdir()
-            version = hashlib.sha256(body).hexdigest()[:20]
-            categories = []
-            for item in read_dat(dat, kind):
-                category = export_category(item, kind, site)
-                category['pages'] = write_category_pages(site, kind, item, version)
-                categories.append(category)
-            catalog['categories'][kind] = categories
+            build_categories(site, catalog, kind, body)
     write_json(site / 'catalog.json', catalog)
     shutil.copyfile(template, site / 'index.html')
     shutil.copyfile(search_worker, site / 'search-worker.js')
@@ -308,6 +351,7 @@ def main():
     if args.project == 'all':
         with ThreadPoolExecutor(max_workers=len(REPOS)) as pool:
             builds = [pool.submit(export_upstream, project, site / project, force=True) for project in REPOS]
+            export_roscomvpn(site / 'roscomvpn')
             for build in builds:
                 build.result()
         changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'], force=True)

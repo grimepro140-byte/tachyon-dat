@@ -4,6 +4,7 @@ const worker = new Worker('./search-worker.js?v=literal-domain');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
 const upstreamRepos = {
+  roscomvpn: 'hydraponique/roscomvpn-',
   runetfreedom: 'runetfreedom/russia-v2ray-rules-dat',
   loyalsoldier: 'Loyalsoldier/v2ray-rules-dat',
 };
@@ -181,7 +182,10 @@ async function loadManifest(source) {
     const asset = new URL(name, base);
     asset.searchParams.set('v', JSON.stringify(data.assets?.[name] || data.tag));
     result.data[type] = asset.href;
-    result.files[type] = {name, release:'https://github.com/' + upstreamRepos[source] + '/releases/latest/download/' + name};
+    const release = source === 'roscomvpn'
+      ? 'https://raw.githubusercontent.com/' + upstreamRepos[source] + type + '/master/release/' + name
+      : 'https://github.com/' + upstreamRepos[source] + '/releases/latest/download/' + name;
+    result.files[type] = {name, release};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
       item.id, {title:item.id, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => [format, new URL(path.split('/').map(encodeURIComponent).join('/'), base).href])
