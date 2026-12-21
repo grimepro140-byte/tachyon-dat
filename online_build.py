@@ -251,6 +251,81 @@ def export_roscomvpn(site):
     write_json(site / 'catalog.json', catalog)
 
 
+# Only explicit upstream README entries. A category name alone is not a policy.
+RUNET_ASN = {
+    'cloudflare': 'Cloudflare', 'cloudfront': 'CloudFront', 'facebook': 'Facebook',
+    'fastly': 'Fastly', 'google': 'Google', 'netflix': 'Netflix', 'telegram': 'Telegram',
+    'twitter': 'Twitter', 'ddos-guard': 'DDoS-Guard', 'yandex': 'Яндекс',
+}
+SOURCE_TITLES = {
+    'runetfreedom': {
+        'geosite': {
+            'ru-blocked': 'Блокировки в России — объединение списка сообщества Antifilter и re:filter',
+            'ru-blocked-all': 'Полная подборка блокировок в России из всех источников. Очень большой список.',
+            'ru-available-only-inside': 'Сайты, доступные только с территории России',
+            'antifilter-download': 'Полный доменный список antifilter.download. Большой объём данных.',
+            'antifilter-download-community': 'Домены из подборки сообщества Antifilter',
+            'refilter': 'Домены из проекта re:filter',
+            'category-ads-all': 'Сводный список рекламных доменов',
+            'win-spy': 'Телеметрия и сбор статистики Windows',
+            'win-update': 'Серверы обновления Windows',
+            'win-extra': 'Другие домены служб Windows',
+        },
+        'geoip': {
+            'ru-blocked': 'Адреса и подсети Antifilter из ipresolve.lst и subnet.lst',
+            'ru-blocked-community': 'Адреса из community.lst сообщества Antifilter',
+            're-filter': 'IP-адреса из списка ipsum.lst проекта re:filter',
+            'ru-whitelist': 'Белый список сетей мобильного интернета России из cidrwhitelist.txt',
+            **{key: f'Подсети {name}, собранные по номерам автономных систем (ASN)'
+               for key, name in RUNET_ASN.items()},
+        },
+    },
+    'loyalsoldier': {
+        'geosite': {
+            'china-list': 'Домены из dnsmasq-china-list для раздельной обработки DNS-запросов',
+            'cn': 'Включает домены из accelerated-domains.china.conf',
+            'apple-cn': 'Список Apple из apple.china.conf для прямого доступа в Китае',
+            'google-cn': 'Список Google из google.china.conf для прямого доступа в Китае',
+            'geolocation-!cn': 'Включает GFWList и китайские списки Apple и Google. Исключения ставят выше этого правила.',
+            'gfw': 'Домены GFWList для выборочного проксирования',
+            'category-ads-all': 'Реклама и трекеры из EasyList, EasyListChina, AdGuard и других источников',
+            'win-spy': 'Телеметрия Windows из списка WindowsSpyBlocker. Автор советует соблюдать осторожность.',
+            'win-update': 'Автообновления Windows. Блокировка может помешать установке обновлений.',
+            'win-extra': 'Дополнительные домены отслеживания Windows. Автор рекомендует осторожность.',
+        },
+        'geoip': {
+            'cn': 'IPv4 и IPv6 материкового Китая из проекта china-operator-ip',
+            'jp': 'В примере V2Ray трафик идёт через прокси, в примере Trojan-Go блокируется.',
+        },
+    },
+}
+# Examples from Loyalsoldier/v2ray-rules-dat README. No inferred defaults.
+LOYAL_EXAMPLES = {
+    'geosite': {
+        'direct': {'cn', 'private', 'tld-cn', 'icloud', 'apple-cn', 'google-cn'},
+        'proxy': {'geolocation-!cn', 'gfw', 'google'},
+        'block': {'category-ads-all'},
+    },
+    'geoip': {'direct': {'cn', 'private'}, 'proxy': {'us', 'telegram', 'facebook'}},
+}
+
+
+def add_source_labels(project, kind, categories):
+    for item in categories:
+        key = item['id']
+        title = SOURCE_TITLES[project][kind].get(key)
+        if title:
+            item['title'] = title
+        if project != 'loyalsoldier':
+            continue
+        for action, keys in LOYAL_EXAMPLES[kind].items():
+            if key in keys:
+                hint = 'Пример автора для Китая'
+                item.update(action=action, route_hint=hint,
+                            title=f'{title} · {hint}' if title else hint)
+                break
+
+
 def export_upstream(project, site, *, force=False):
     repo = REPOS[project]
     template = ROOT / 'static' / 'export-catalog.html'
@@ -303,6 +378,7 @@ def export_upstream(project, site, *, force=False):
                     asset['digest'] != 'sha256:' + hashlib.sha256(body).hexdigest()):
                 raise ValueError(f'upstream asset mismatch: {name}')
             build_categories(site, catalog, kind, body)
+            add_source_labels(project, kind, catalog['categories'][kind])
     write_json(site / 'catalog.json', catalog)
     shutil.copyfile(template, site / 'index.html')
     shutil.copyfile(search_worker, site / 'search-worker.js')
