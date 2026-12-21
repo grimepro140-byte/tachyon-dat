@@ -154,6 +154,53 @@ def build_categories(site, catalog, kind, body):
     catalog['categories'][kind] = categories
 
 
+# RoscomVPN HAPP/DEFAULT.JSON and HAPP/WHITELIST.JSON. Informational only.
+ROSCOM_LABELS = {
+    'geosite': {
+        'apple': ('direct', 'Apple — сервисы iCloud, загрузка приложений и обновлений'),
+        'category-ads': ('block', 'Рекламные серверы Mail.ru — ad.mail.ru и alt-ad.mail.ru'),
+        'category-geoblock-ru': ('default', 'Зарубежные сервисы с региональными ограничениями для России'),
+        'category-ru': ('direct', 'Российские сайты и сервисы — банки, порталы и онлайн-площадки'),
+        'epicgames': ('direct', 'Epic Games — магазин, игровые сервисы и инфраструктура Unreal Engine'),
+        'escapefromtarkov': ('direct', 'Escape from Tarkov — сайт игры, магазин и сервисы Battlestate Games'),
+        'faceit': ('direct', 'FACEIT — соревновательная платформа и доставка контента'),
+        'github': ('proxy', 'GitHub — репозитории, исходный код и загрузка файлов'),
+        'google-deepmind': ('default', 'Google AI — Gemini, AI Studio и инструменты для разработчиков'),
+        'google-play': ('proxy', 'Google Play — магазин приложений и сервисы Android'),
+        'microsoft': ('direct', 'Microsoft — Windows, OneDrive и облачные службы'),
+        'origin': ('default', 'Electronic Arts — Origin, игровые сервисы EA и Apex Legends'),
+        'pinterest': ('direct', 'Pinterest — изображения, доски и короткие ссылки'),
+        'private': ('direct', 'Локальные имена и служебные домены частных сетей'),
+        'push': ('default', 'Push-уведомления — серверы доставки сообщений на устройства'),
+        'riot': ('direct', 'Riot Games — игровые сервисы, League of Legends и киберспорт'),
+        'steam': ('direct', 'Steam и Valve — магазин, обновления игр и серверы загрузки'),
+        'telegram': ('proxy', 'Telegram — мессенджер, веб-клиенты и доставка медиафайлов'),
+        'torrent': ('block', 'Торрент-трекеры и сайты обмена файлами'),
+        'twitch': ('direct', 'Twitch — трансляции, видеопотоки и доставка контента'),
+        'twitch-ads': ('proxy', 'Twitch — рекламные запросы, API и плейлисты трансляций'),
+        'whitelist': ('direct', 'Белый список RoscomVPN — сайты и сервисы для прямого доступа'),
+        'win-spy': ('block', 'Телеметрия Windows — сбор статистики и диагностических данных'),
+        'youtube': ('proxy', 'YouTube — просмотр видео, медиасерверы Google Video и изображения'),
+    },
+    'geoip': {
+        'direct': ('direct', 'Подсети прямого доступа RoscomVPN — трафик идёт в обход VPN'),
+        'private': ('direct', 'Частные и служебные сети IPv4 и IPv6 — локальные устройства и специальные адреса'),
+        'whitelist': ('whitelist', 'Белый список IP-сетей для прямого доступа в профиле Whitelist'),
+    },
+}
+
+
+def roscom_label(kind, key):
+    route, title = ROSCOM_LABELS[kind].get(key, (None, None))
+    if not route:
+        return {'title': ('Домены' if kind == 'geosite' else 'Подсети') + ' RoscomVPN · ' + key}
+    if route == 'default':
+        return {'title': title + ' · прокси по умолчанию', 'action': 'proxy',
+                'route_hint': 'Профиль Default · глобальный прокси без отдельного правила категории'}
+    return {'title': title, 'action': 'direct' if route == 'whitelist' else route,
+            'route_hint': 'RoscomVPN · профиль ' + ('Whitelist' if route == 'whitelist' else 'Default')}
+
+
 def export_roscomvpn(site):
     site.mkdir(exist_ok=True)
     catalog = {'project': 'roscomvpn', 'categories': {}, 'assets': {}}
@@ -189,6 +236,7 @@ def export_roscomvpn(site):
             paths = {entry['path'] for entry in tree.json()['tree'] if entry['type'] == 'blob'}
             formats = {'mrs': 'mihomo', 'srs': 'sing-box', 'txt': 'text'}
             for category in catalog['categories'][kind]:
+                category.update(roscom_label(kind, category['id']))
                 for extension, folder in formats.items():
                     path = f"release/{folder}/{category['id']}.{extension}"
                     if path in paths:

@@ -59,12 +59,16 @@ function drawCategories() {
   for (const el of document.querySelectorAll('[data-kind]')) el.setAttribute('aria-pressed', el.dataset.kind === kind);
   const filter = $('filter').value.trim().toLowerCase();
   $('categories').replaceChildren(...Object.entries(manifest.categories[kind]).filter(([id, item]) =>
-    (id + ' ' + item.title).toLowerCase().includes(filter)).map(([id, item]) => {
+    (id + ' ' + item.title + ' ' + (item.action || '')).toLowerCase().includes(filter)).map(([id, item]) => {
     const el = button(id.toUpperCase(), () => select(kind, id));
     el.className = 'category';
     el.setAttribute('aria-pressed', id === category);
     el.append(node('span', item.count.toLocaleString('ru-RU'), 'size'));
-    if (['block', 'proxy', 'direct'].includes(item.action)) el.append(node('span', item.action.toUpperCase(), 'badge ' + item.action));
+    if (['block', 'proxy', 'direct'].includes(item.action)) {
+      const badge = node('span', item.action.toUpperCase(), 'badge ' + item.action);
+      if (item.routeHint) badge.title = item.routeHint;
+      el.append(badge);
+    }
     if (item.title !== id) el.append(node('small', item.title));
     return el;
   }));
@@ -190,7 +194,7 @@ async function loadManifest(source) {
     }
     result.files[type] = {name, release};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
-      item.id, {title:item.id, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
+      item.id, {title:item.title || item.id, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => {
           if (source === 'roscomvpn' && path.startsWith('https://raw.githubusercontent.com/hydraponique/')) {
             return [format, path];
