@@ -244,6 +244,7 @@ def export_roscomvpn(site):
             if not catalog['categories'][kind]:
                 raise ValueError(f'Empty RoscomVPN database: {name}')
             catalog['assets'][name] = [sha, date, len(body)]
+            catalog.setdefault('sha256', {})[name] = digest
             dates.append(date)
             versions.append(f'{label} {date[:10]}')
     catalog.update(tag=' · '.join(versions), source_date=max(dates),

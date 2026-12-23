@@ -192,7 +192,7 @@ async function loadManifest(source) {
     if (source === 'roscomvpn') {
       result.data[type] = release.replace('/master/', '/' + data.assets[name][0] + '/');
     }
-    result.files[type] = {name, release};
+    result.files[type] = {name:source === 'roscomvpn' ? 'RoscomVPN' + (type === 'geosite' ? 'GeoSite' : 'GeoIP') + '.dat' : name, release, install:result.data[type], sha256:data.sha256?.[name]};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
       item.id, {title:item.title || item.id, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => {
@@ -254,7 +254,10 @@ function drawInstallCommand(files) {
     'cd /usr/local/x-ui/bin',
     'tmp=$(mktemp -d .tachyon-dat.XXXXXXXX)',
     'trap \'rm -rf -- "$tmp"\' EXIT',
-    ...files.flatMap(({name, release}) => [
+    ...files.flatMap(({name, release, install, sha256}) => sha256 ? [
+      'curl -fsSL --retry 3 -o "$tmp"/' + quote(name) + ' ' + quote(install || release),
+      'printf ' + quote('%s  %s\n') + ' ' + quote(sha256) + ' ' + quote(name) + ' > "$tmp"/' + quote(name + '.sha256'),
+    ] : [
       'curl -fsSL --retry 3 -o "$tmp"/' + quote(name) + ' ' + quote(release),
       'curl -fsSL --retry 3 -o "$tmp"/' + quote(name + '.sha256') + ' ' + quote(release + '.sha256'),
     ]),
@@ -287,8 +290,8 @@ function drawDownloads() {
   $('downloads').replaceChildren();
   $('install-actions').replaceChildren();
   $('download-menu').open = false;
-  document.querySelector('.vds-install').hidden = external;
-  $('download-description').textContent = external ? 'Ссылки на оригинальные DAT проекта.' :
+  document.querySelector('.vds-install').hidden = external && project !== 'roscomvpn';
+  $('download-description').textContent = external ? (project === 'roscomvpn' ? 'Оригинальные ссылки автора. В 3x-ui задайте имена RoscomVPNGeoSite.dat и RoscomVPNGeoIP.dat. Команда ниже сохраняет файлы под этими именами.' : 'Ссылки на оригинальные DAT проекта.') :
     'Скачайте файл этой сборки или скопируйте постоянную HTTPS-ссылку для автообновления в 3x-ui.';
   for (const [type, file] of Object.entries(manifest.files)) {
     const row = node('div', '', 'download-row');
@@ -311,7 +314,7 @@ function drawDownloads() {
     row.append(title, url, actions);
     $('downloads').append(row);
   }
-  if (!external) drawInstallCommand(Object.values(manifest.files));
+  if (!external || project === 'roscomvpn') drawInstallCommand(Object.values(manifest.files));
   $('download-menu').hidden = false;
 }
 async function start() {
