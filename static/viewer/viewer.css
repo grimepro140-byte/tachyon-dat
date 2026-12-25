@@ -94,3 +94,5 @@ aside input,#entry-filter{width:100%}
 }
 
 #entries li::marker{font-variant-numeric:tabular-nums}
+
+.category .category-origins{color:#b6a4c5;font-size:11px;line-height:1.45;margin-top:5px}

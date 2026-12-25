@@ -127,6 +127,8 @@ def build(site, repo):
     output = site.parent / 'combined-release'
     output.mkdir()
     main = json.loads((site / 'build.json').read_bytes())
+    from category_metadata import recommendation, reference_actions
+    route_reference = reference_actions(main)
     catalogs = {'tachyon': main}
     for source in SOURCES[1:]:
         catalogs[source] = json.loads((site / source / 'catalog.json').read_bytes())
@@ -192,11 +194,11 @@ def build(site, repo):
             if not title:
                 title = ' / '.join(descriptions[:2]) or key.replace('_', ' ')
             sources_label = ', '.join(dict.fromkeys(p for p, n in members))
-            info.update(title=title + ' · ' + sources_label, members=origins)
-            actions = {original_metadata[p,n].get('action') for p,n in members}
-            if len(actions) == 1 and None not in actions:
-                info['action'] = next(iter(actions))
-                info['routeHint'] = 'Совпадающие рекомендации источников'
+            info.update(title=title, members=origins, origin_labels=list(dict.fromkeys(
+                {'tachyon':'Tachyon','runetfreedom':'RunetFreedom','loyalsoldier':'Loyalsoldier','roscomvpn':'RoscomVPN'}[p]
+                for p,n in members)))
+            info['action'],info['routeHint']=recommendation(kind,key,route_reference)
+            info['route_origin']='viewer-policy'
             categories[key] = info
             detail[key] = {'members': origins, **stats}
             for field_name in ('input_rules', 'exact_duplicates', 'covered_rules', 'output_rules'):

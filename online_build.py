@@ -150,6 +150,9 @@ def build_categories(site, catalog, kind, body):
     for item in read_dat(dat, kind):
         category = export_category(item, kind, site, compile_rules=catalog['project'] != 'roscomvpn')
         category['pages'] = write_category_pages(site, kind, item, version)
+        if catalog['project'] in REPOS:
+            from category_metadata import enrich
+            enrich(catalog['project'], kind, category, item)
         categories.append(category)
     catalog['categories'][kind] = categories
 
@@ -319,13 +322,14 @@ def add_source_labels(project, kind, categories):
         title = SOURCE_TITLES[project][kind].get(key)
         if title:
             item['title'] = title
+            item['title_origin'] = 'upstream'
         if project != 'loyalsoldier':
             continue
         for action, keys in LOYAL_EXAMPLES[kind].items():
             if key in keys:
                 hint = 'Пример автора для Китая'
                 item.update(action=action, route_hint=hint,
-                            title=f'{title} · {hint}' if title else hint)
+                            title=f"{item.get('title', title) or key} · {hint}")
                 break
 
 
@@ -542,6 +546,8 @@ def main():
             for build in builds:
                 build.result()
         changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'], force=True)
+        from category_metadata import apply_routes
+        apply_routes(site)
         export_combined(site, os.environ['GITHUB_REPOSITORY'])
     elif args.project == 'tachyon':
         changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'])

@@ -70,7 +70,20 @@ function drawCategories() {
       if (item.routeHint || item.route_hint) badge.title = item.routeHint || item.route_hint;
       el.append(badge);
     }
-    if (item.title !== id) el.append(node('small', item.title));
+    let caption = item.title || '';
+    if (project === 'combined') {
+      const comparable = value => value.toLowerCase().replace(/[-_\s]+/g, '');
+      const parts = caption.split(/\s+[—–]\s+/);
+      if (parts.length > 1 && comparable(parts[0]) === comparable(id)) caption = parts.slice(1).join(' — ');
+      if (comparable(caption) === comparable(id)) caption = '';
+    }
+    if (caption && caption !== id) {
+      const description = node('small', caption);
+      const origins = {'upstream':'Описание исходного проекта','upstream-taxonomy':'По тематическим группам domain-list-community','records':'Описание по содержимому списка','editorial':'Справочное описание сервиса','verified-service':'Описание сервиса','country-code':'Код страны или территории'};
+      if (origins[item.titleOrigin]) description.title = origins[item.titleOrigin];
+      el.append(description);
+    }
+    if (item.origin_labels) el.append(node('small', item.origin_labels.join(' · '), 'category-origins'));
     return el;
   }));
 }
@@ -205,7 +218,7 @@ async function loadManifest(source) {
     }
     result.files[type] = {name:source === 'roscomvpn' ? 'RoscomVPN' + (type === 'geosite' ? 'GeoSite' : 'GeoIP') + '.dat' : name, release, install:result.data[type], sha256:data.sha256?.[name]};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
-      item.id, {title:item.title || item.id, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
+      item.id, {title:item.title || item.id, titleOrigin:item.title_origin, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => {
           if (source === 'roscomvpn' && path.startsWith('https://raw.githubusercontent.com/hydraponique/')) {
             return [format, path];

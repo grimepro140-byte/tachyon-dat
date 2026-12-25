@@ -1,0 +1,343 @@
+{
+  "Веб-шрифты и типографика": [
+    "webtype",
+    "arphic",
+    "myfonts",
+    "typography",
+    "typenetwork",
+    "fontsinuse",
+    "fontshop",
+    "tex",
+    "morisawa",
+    "linotype",
+    "realtype",
+    "monotype",
+    "fonts",
+    "jiyukobo",
+    "glyphs",
+    "hanyi",
+    "fontexplorer"
+  ],
+  "Дизайн и визуальные материалы": [
+    "figma",
+    "gettyimages",
+    "dribbble",
+    "moonvy",
+    "zeplin"
+  ],
+  "Образование и онлайн-курсы": [
+    "nowcoder",
+    "masterclass",
+    "udacity",
+    "coursera",
+    "freecodecamp",
+    "mzed",
+    "wikihow",
+    "ihuman",
+    "brilliant",
+    "betterexplained",
+    "translatewiki",
+    "codeforces",
+    "khanacademy",
+    "laracasts",
+    "udemy",
+    "hkedcity",
+    "yuanbei",
+    "skillshare",
+    "oreilly",
+    "codecademy",
+    "edx",
+    "sitepoint",
+    "egghead",
+    "w3schools",
+    "pearson",
+    "ted"
+  ],
+  "Облачные сервисы и инфраструктура": [
+    "pstorage",
+    "ucloud",
+    "scaleflex",
+    "hurricaneelectric",
+    "qingcloud",
+    "heroku",
+    "tidelift",
+    "infrapedia",
+    "capitalonline",
+    "twilio",
+    "entermediadb",
+    "contentful",
+    "zdns",
+    "localizejs",
+    "flyio",
+    "netlify",
+    "ctyun"
+  ],
+  "Доставка и обработка изображений": [
+    "imagebam",
+    "imgbb",
+    "imagetwist",
+    "imagecurl",
+    "postimages",
+    "gfycat",
+    "gravatar",
+    "imageshack",
+    "pixhost",
+    "casimages",
+    "cloudinary",
+    "imgur"
+  ],
+  "Заметки, документы и совместная работа": [
+    "slideshare",
+    "jinshuju",
+    "notion",
+    "quip",
+    "wps",
+    "evernote",
+    "zotero",
+    "zoho",
+    "flowus",
+    "wolai"
+  ],
+  "Карты, навигация и погода": [
+    "qweather",
+    "organicmaps",
+    "esri",
+    "weathercn",
+    "accuweather",
+    "windy",
+    "mapbox"
+  ],
+  "Новости, обзоры и публикации": [
+    "bjyouth",
+    "anandtech",
+    "meduza",
+    "idg",
+    "cnet",
+    "spiceworks",
+    "guokr",
+    "techtimes",
+    "lifewire"
+  ],
+  "Блоги, форумы и сообщества": [
+    "kechuang",
+    "b3log",
+    "disqus",
+    "4pda",
+    "tumblr",
+    "renren",
+    "stage1st",
+    "jianshu",
+    "x",
+    "fandom",
+    "steemit",
+    "wikidot",
+    "nga",
+    "miraheze"
+  ],
+  "Чтение RSS и новостных лент": [
+    "feedly",
+    "reabble",
+    "kindle4rss",
+    "inoreader",
+    "rsshub",
+    "rsshub-3rd"
+  ],
+  "Сокращение и управление ссылками": [
+    "cuttly",
+    "reurl",
+    "picsee",
+    "rebrandly",
+    "isgd"
+  ],
+  "Пожертвования и поддержка авторов": [
+    "gofundme",
+    "buymeacoffee",
+    "liberapay",
+    "patreon",
+    "opencollective",
+    "afdian"
+  ],
+  "Покупки и торговые площадки": [
+    "mogujie",
+    "suning",
+    "smzdm",
+    "58tongcheng",
+    "dangdang",
+    "newegg",
+    "meituan",
+    "youzan",
+    "pinduoduo",
+    "familymart",
+    "ddmaicai",
+    "vancl"
+  ],
+  "Путешествия, транспорт и недвижимость": [
+    "ziroom",
+    "mafengwo",
+    "hainanairlines",
+    "lianjia",
+    "tongcheng"
+  ],
+  "Автомобили и автотовары": [
+    "mini",
+    "volvo",
+    "tesla",
+    "bridgestone",
+    "bmw"
+  ],
+  "Электроника, устройства и программное обеспечение": [
+    "okaapps",
+    "iflytek",
+    "hisense",
+    "lenovo",
+    "setapp",
+    "faststone",
+    "midea",
+    "hikvision",
+    "skyworth",
+    "dji",
+    "honor",
+    "cheetahmobile",
+    "kingsoft",
+    "haier",
+    "gree",
+    "zte",
+    "tongfang",
+    "meizu"
+  ],
+  "Антиреклама и защита данных": [
+    "adguard",
+    "easylist",
+    "adblock",
+    "adblockplus",
+    "trustasia",
+    "qianxin",
+    "tutanota"
+  ],
+  "Средства для дома и товары повседневного спроса": [
+    "woolite",
+    "airwick",
+    "finish",
+    "nurofen",
+    "dettol",
+    "clearasil",
+    "veet",
+    "aerogard",
+    "durex",
+    "mucinex",
+    "strepsils",
+    "lysol",
+    "meadjohnson",
+    "enfa",
+    "vanish",
+    "movefree",
+    "mortein"
+  ],
+  "Видео, медиаплееры и трансляции": [
+    "svp",
+    "wistia",
+    "kodi",
+    "madshi",
+    "iina",
+    "vokino",
+    "hdrezka",
+    "zoom",
+    "brightcove",
+    "streamable",
+    "polyv",
+    "jwplayer",
+    "kinopub",
+    "kodik",
+    "rumble"
+  ],
+  "Книги, библиотеки и веб-архивы": [
+    "libgen",
+    "flibusta",
+    "archive",
+    "annas-archive"
+  ],
+  "Торрент-каталоги и файлообменные сообщества": [
+    "1337x",
+    "nyaa",
+    "btdig",
+    "demonoid",
+    "scenesource",
+    "avaxhome",
+    "rarbg",
+    "piratebay"
+  ],
+  "Приложения Android и их загрузка": [
+    "apkcombo",
+    "apkmirror",
+    "aptoide",
+    "apkpure"
+  ],
+  "Поиск в интернете": [
+    "chinaso",
+    "duckduckgo",
+    "startpage"
+  ],
+  "Инструменты для сайтов и веб-разработки": [
+    "addtoany",
+    "sharethis",
+    "cloudconvert",
+    "chinaz",
+    "w3schools"
+  ],
+  "Научные исследования": [
+    "embl",
+    "cern"
+  ],
+  "Бизнес-программы и рабочие сервисы": [
+    "wjx",
+    "zhubajie",
+    "hupun",
+    "beisen",
+    "51job",
+    "liepin",
+    "intsig",
+    "jushuitan",
+    "lagou"
+  ],
+  "Телекоммуникации и сетевое оборудование": [
+    "chinapost",
+    "chinatower",
+    "chinabroadnet"
+  ],
+  "Энергетика и промышленность": [
+    "sinopec",
+    "petrochina",
+    "chinapower",
+    "calgoncarbon"
+  ],
+  "Банки и финансовые сервисы": [
+    "taikang",
+    "squareup",
+    "otpbank",
+    "raiffeisenbank",
+    "everbright",
+    "suishouji",
+    "8btc"
+  ],
+  "Встроенные сервисы мобильных приложений": [
+    "getui",
+    "agora",
+    "ishumei",
+    "jiguang"
+  ],
+  "Поиск и доступ к серверам": [
+    "tor"
+  ],
+  "Искусственный интеллект": [
+    "google-gemini",
+    "apple-intelligence",
+    "colorfulclouds"
+  ],
+  "Игры и игровые сервисы": [
+    "bluepoch"
+  ],
+  "Создание 3D-графики и визуализация": [
+    "blender",
+    "lumion"
+  ]
+}
