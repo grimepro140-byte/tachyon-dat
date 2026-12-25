@@ -198,6 +198,7 @@ def apply_routes(site):
         catalog=json.loads(path.read_bytes())
         for kind,items in catalog['categories'].items():
             for item in items:
+                item['title']=item.get('title',item['id']).removesuffix(' · Пример автора для Китая')
                 item['action'],item['route_hint']=recommendation(kind,canonical(kind,project,item['id']),reference)
                 item['route_origin']='viewer-policy'
         path.write_text(json.dumps(catalog,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
