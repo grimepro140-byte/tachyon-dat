@@ -59,17 +59,11 @@ def convert(command, output):
         raise ValueError(f'empty output: {output}')
 
 
-def export_mrs(name, kind, site, values):
-    if kind == 'geoip':
-        lines = sorted({str(ipaddress.ip_network(value, strict=False)) for value in values['cidr']})
-        mode = 'ipcidr'
-    elif set(values) <= {'full', 'suffix'} and all(
-            re.fullmatch(r'[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*', value)
-            for entries in values.values() for value in entries):
-        lines = sorted(set(values.get('full', ())) | {'+.' + value for value in values.get('suffix', ())})
-        mode = 'domain'
-    else:
-        return None
+def export_mrs(name, kind, site, values, *, details=None):
+    from mrs_format import plan
+    lines, mode, info = plan(kind, values)
+    if details is not None:
+        details.update(info)
     if not lines:
         return None
     output = site / kind / (name + '.mrs')
@@ -117,10 +111,15 @@ def export_category(item, kind, site, *, compile_rules=True):
     convert(['sing-box', 'rule-set', 'compile', str(source), '-o', str(srs)], srs)
     files['srs'] = f'{kind}/{srs.name}'
 
-    mrs = export_mrs(name, kind, site, values)
+    info = {}
+    mrs = export_mrs(name, kind, site, values, details=info)
+    result = {'id': name, 'count': len(item['entries']), 'files': files}
     if mrs:
+        from mrs_format import notice
         files['mrs'] = mrs
-    return {'id': name, 'count': len(item['entries']), 'files': files}
+        if info['partial']:
+            result.update(mrs_info=info, mrs_note=notice(info))
+    return result
 
 
 def published_manifest(name):
@@ -233,6 +232,8 @@ def export_roscomvpn(site):
             if digest != checksum.text.split()[0].lower():
                 raise ValueError(f'RoscomVPN checksum mismatch: {name}')
             build_categories(site, catalog, kind, body)
+            from dat_reader import read_dat
+            roscom_entries = {item['id'].lower():item for item in read_dat(site / name,kind)}
             cached_source(site.parent, 'roscomvpn', kind).write_bytes(body)
             (site / name).unlink()
             tree = client.get(f'https://api.github.com/repos/{repo}/git/trees/master',
@@ -246,6 +247,22 @@ def export_roscomvpn(site):
                     path = f"release/{folder}/{category['id']}.{extension}"
                     if path in paths:
                         category['files'][extension] = f'https://raw.githubusercontent.com/{repo}/master/{path}'
+                from mrs_format import plan, notice, author_notice
+                item = roscom_entries[category['id'].lower()]
+                values = {}
+                for row in item['entries']:
+                    values.setdefault(row['type'], set()).add(row['value'])
+                if category['files'].get('mrs'):
+                    note = author_notice(values) if kind == 'geosite' else ''
+                    if note:
+                        category.update(mrs_note=note, mrs_info={'partial':True,'origin':'author'})
+                elif not item.get('inverse') and values:
+                    info = {}
+                    partial = export_mrs(item['id'].lower(),kind,site,values,details=info)
+                    if partial:
+                        category['files']['mrs']=partial
+                        if info['partial']:
+                            category.update(mrs_info=info,mrs_note=notice(info))
             if not catalog['categories'][kind]:
                 raise ValueError(f'Empty RoscomVPN database: {name}')
             catalog['assets'][name] = [sha, date, len(body)]
@@ -413,9 +430,13 @@ def add_tachyon_exports(site, source, *, stale=False):
             values = {}
             for row in item['entries']:
                 values.setdefault(row['type'], set()).add(row['value'])
-            path = export_mrs(name, kind, site, values)
+            info = {}
+            path = export_mrs(name, kind, site, values, details=info)
             if path:
                 categories[name]['sources']['mrs'] = './' + path
+                from mrs_format import notice
+                if info['partial']:
+                    categories[name].update(mrs_info=info, mrs_note=notice(info))
     write_json(manifest_path, manifest)
 
 def reuse_published_tachyon(site, repo):

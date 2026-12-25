@@ -124,7 +124,9 @@ async function drawEntries(focus) {
   const reference = kind + ':' + category;
   $('tools').append(copyButton('Копировать ' + reference, reference), copyButton('Ссылка на категорию', location.href));
   for (const [format, url] of Object.entries(item.sources)) {
-    const link = node('a', '.' + format, 'file');
+    const partial = format === 'mrs' && item.mrs_info?.partial;
+    const link = node('a', '.' + format + (partial ? ' · частичный' : ''), 'file' + (partial ? ' mrs-partial' : ''));
+    if (partial) link.title = item.mrs_note;
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -154,7 +156,7 @@ async function drawEntries(focus) {
         centerInList($('entries'), rule);
       }
     }
-    $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' + (item.note ? ' · ' + item.note : '') : 'Совпадений нет.';
+    $('count').textContent = total ? total.toLocaleString('ru-RU') + ' записей' + (item.note ? ' · ' + item.note : '') + (item.mrs_note ? ' · ' + item.mrs_note : '') : 'Совпадений нет.';
     $('range').textContent = (offset + 1) + '–' + Math.min(total, offset + pageSize) + ' из ' + total;
     $('pager').hidden = total <= pageSize;
     $('prev').disabled = offset === 0;
@@ -218,7 +220,7 @@ async function loadManifest(source) {
     }
     result.files[type] = {name:source === 'roscomvpn' ? 'RoscomVPN' + (type === 'geosite' ? 'GeoSite' : 'GeoIP') + '.dat' : name, release, install:result.data[type], sha256:data.sha256?.[name]};
     result.categories[type] = Object.fromEntries(data.categories[type].map(item => [
-      item.id, {title:item.title || item.id, titleOrigin:item.title_origin, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
+      item.id, {title:item.title || item.id, titleOrigin:item.title_origin, action:item.action, routeHint:item.route_hint, count:item.count, note:item.note, mrs_info:item.mrs_info, mrs_note:item.mrs_note, pages:item.pages && {...item.pages, path:new URL(item.pages.path, base).href}, sources:Object.fromEntries(
         Object.entries(item.files).map(([format, path]) => {
           if (source === 'roscomvpn' && path.startsWith('https://raw.githubusercontent.com/hydraponique/')) {
             return [format, path];
