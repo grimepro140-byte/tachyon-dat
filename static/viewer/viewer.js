@@ -4,6 +4,7 @@ const worker = new Worker('./search-worker.js?v=literal-domain');
 const pending = new Map();
 let requestId = 0, selection = 0, search = 0;
 const upstreamRepos = {
+  combined: null,
   roscomvpn: 'hydraponique/roscomvpn-',
   runetfreedom: 'runetfreedom/russia-v2ray-rules-dat',
   loyalsoldier: 'Loyalsoldier/v2ray-rules-dat',
@@ -66,7 +67,7 @@ function drawCategories() {
     el.append(node('span', item.count.toLocaleString('ru-RU'), 'size'));
     if (['block', 'proxy', 'direct'].includes(item.action)) {
       const badge = node('span', item.action.toUpperCase(), 'badge ' + item.action);
-      if (item.routeHint) badge.title = item.routeHint;
+      if (item.routeHint || item.route_hint) badge.title = item.routeHint || item.route_hint;
       el.append(badge);
     }
     if (item.title !== id) el.append(node('small', item.title));
@@ -170,11 +171,18 @@ async function loadManifest(source) {
   const response = await fetch(new URL(external ? 'catalog.json' : 'build.json', base), {cache:'no-cache'});
   if (!response.ok) throw Error('Нет опубликованной сборки проекта');
   const data = await response.json();
-  if (!external) {
+  if (!external || source === 'combined') {
     for (const categories of Object.values(data.categories)) {
       for (const item of Object.values(categories)) {
         if (item.pages) item.pages.path = new URL(item.pages.path, base).href;
+        if (source === 'combined') item.sources = Object.fromEntries(
+          Object.entries(item.sources || {}).map(([fmt, path]) => [fmt, new URL(path, base).href]));
+
       }
+    }
+    if (source === 'combined') {
+      if (data.project !== 'combined') throw Error('Каталог относится к другому проекту');
+      for (const type of ['geosite', 'geoip']) data.data[type] = new URL(data.data[type], base).href;
     }
     manifests.set(source, data);
     return data;
@@ -290,8 +298,10 @@ function drawDownloads() {
   $('downloads').replaceChildren();
   $('install-actions').replaceChildren();
   $('download-menu').open = false;
-  document.querySelector('.vds-install').hidden = external && project !== 'roscomvpn';
-  $('download-description').textContent = external ? (project === 'roscomvpn' ? 'Оригинальные ссылки автора. В 3x-ui задайте имена RoscomVPNGeoSite.dat и RoscomVPNGeoIP.dat. Команда ниже сохраняет файлы под этими именами.' : 'Ссылки на оригинальные DAT проекта.') :
+  document.querySelector('.vds-install').hidden = external && !['roscomvpn', 'combined'].includes(project);
+  $('download-description').textContent = project === 'combined'
+    ? 'Четыре источника в одной паре DAT. Категории разделены префиксами tachyon_, runetfreedom_, loyalsoldier_, roscomvpn_. Например, geosite:tachyon_youtube содержит только категорию Tachyon. Ссылки ниже относятся к отдельному объединённому релизу.'
+    : external ? (project === 'roscomvpn' ? 'Оригинальные ссылки автора. В 3x-ui задайте имена RoscomVPNGeoSite.dat и RoscomVPNGeoIP.dat. Команда ниже сохраняет файлы под этими именами.' : 'Ссылки на оригинальные DAT проекта.') :
     'Скачайте файл этой сборки или скопируйте постоянную HTTPS-ссылку для автообновления в 3x-ui.';
   for (const [type, file] of Object.entries(manifest.files)) {
     const row = node('div', '', 'download-row');
@@ -314,7 +324,7 @@ function drawDownloads() {
     row.append(title, url, actions);
     $('downloads').append(row);
   }
-  if (!external || project === 'roscomvpn') drawInstallCommand(Object.values(manifest.files));
+  if (!external || ['roscomvpn', 'combined'].includes(project)) drawInstallCommand(Object.values(manifest.files));
   $('download-menu').hidden = false;
 }
 async function start() {

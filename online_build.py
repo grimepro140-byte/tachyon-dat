@@ -229,6 +229,7 @@ def export_roscomvpn(site):
             if digest != checksum.text.split()[0].lower():
                 raise ValueError(f'RoscomVPN checksum mismatch: {name}')
             build_categories(site, catalog, kind, body)
+            (site.parent / ('combined-source-roscomvpn-' + kind + '.dat')).write_bytes(body)
             (site / name).unlink()
             tree = client.get(f'https://api.github.com/repos/{repo}/git/trees/master',
                               params={'recursive': 1}, headers=headers)
@@ -494,6 +495,37 @@ def export_tachyon(site, repo, *, force=False):
     return True
 
 
+def export_combined(site, repo):
+    from combined_build import build, TAG, MARKER
+    from github_sync import GitHubService
+
+    output, catalog = build(site, repo)
+
+    class ActionsGitHub(GitHubService):
+        def token(self):
+            return os.environ['GH_TOKEN']
+
+    service = ActionsGitHub(site.parent / 'github-combined')
+    with service.client() as client:
+        response = client.get('https://api.github.com/repos/hydraponique/roscomvpn-geosite/license',
+                              headers={'Accept': 'application/vnd.github.raw+json'})
+        response.raise_for_status()
+        (output / 'roscomvpn-geosite-LICENSE.txt').write_bytes(response.content)
+
+    with service.client() as client:
+        response = client.get(f'/repos/{repo}/releases/tags/{TAG}')
+        assets = {x['name']: x.get('digest') for x in response.json().get('assets', [])} if response.status_code == 200 else {}
+    if all(assets.get(kind + '.dat') == 'sha256:' + info['sha256']
+           for kind, info in catalog['files'].items()):
+        print('Combined DAT unchanged', flush=True)
+        return
+    service.publish_files(repo, output, MARKER + '\\nFour sources, separate category prefixes.\\n' + catalog['id'],
+                          check_push=False, tag=TAG, marker=MARKER,
+                          title='Combined DAT · 4 sources',
+                          files=tuple(path.name for path in sorted(output.iterdir())))
+    print('Combined DAT release published', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', choices=(*REPOS, 'tachyon', 'all'))
@@ -508,6 +540,7 @@ def main():
             for build in builds:
                 build.result()
         changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'], force=True)
+        export_combined(site, os.environ['GITHUB_REPOSITORY'])
     elif args.project == 'tachyon':
         changed = export_tachyon(site, os.environ['GITHUB_REPOSITORY'])
     else:

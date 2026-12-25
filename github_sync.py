@@ -297,7 +297,7 @@ class GitHubService:
             with self.mutex:
                 self.job['running'] = False
 
-    def publish_files(self, repo, output, notes, *, check_push=True):
+    def publish_files(self, repo, output, notes, *, check_push=True, tag=TAG, marker=MARKER, title='Tachyon DAT', files=FILES):
         validate_repo(repo)
         prefix = '/repos/' + repo
         with self.client() as client:
@@ -308,13 +308,13 @@ class GitHubService:
             if commits.status_code in (404, 409):
                 raise RuntimeError('Репозиторий пуст. Добавьте README на GitHub или создайте репозиторий кнопкой в приложении.')
             self.checked(commits)
-            response = client.get(prefix + '/releases/tags/' + TAG)
+            response = client.get(prefix + '/releases/tags/' + tag)
             created = response.status_code == 404
             if created:
-                release = self.checked(client.post(prefix + '/releases', json={'tag_name': TAG, 'target_commitish': info['default_branch'], 'name': 'Tachyon DAT', 'body': notes, 'draft': True, 'make_latest': 'false'}))
+                release = self.checked(client.post(prefix + '/releases', json={'tag_name': tag, 'target_commitish': info['default_branch'], 'name': title, 'body': notes, 'draft': True, 'make_latest': 'false'}))
             else:
                 release = self.checked(response)
-                if MARKER not in (release.get('body') or ''):
+                if marker not in (release.get('body') or ''):
                     raise RuntimeError('Тег tachyon-dat уже занят чужим релизом. Выберите отдельный репозиторий.')
                 if release.get('immutable'):
                     raise RuntimeError('GitHub запретил изменение этого релиза (immutable). Нужен репозиторий с изменяемыми релизами.')
@@ -326,7 +326,7 @@ class GitHubService:
             staged, renamed, promoted = [], [], []
             existing = {asset['name']: asset for asset in release.get('assets', [])}
             try:
-                for name in FILES:
+                for name in files:
                     with self.mutex:
                         self.job['message'] = 'Загрузка ' + name + '…'
                     data = (output / name).read_bytes()
