@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "description": "All four sources are equal. Aliases identify equivalent purposes, never source priority.",
+  "titles": {
+    "geosite": {
+      "ru_blocked_all": "Все известные блокировки в России — объединённые списки без повторов",
+      "ru_only_inside": "Сервисы, доступные только внутри России",
+      "ru_whitelist": "Белые списки российских сервисов",
+      "google": "Сервисы Google",
+      "google_ai": "Искусственный интеллект Google — Gemini и DeepMind",
+      "category_ru": "Российские сайты и сервисы",
+      "geoblock": "Сервисы с региональными ограничениями для России"
+    },
+    "geoip": {"ru_whitelist": "Белые списки IP-сетей России"}
+  },
+  "aliases": {
+    "geosite": {
+      "*": {
+        "google_services": "google",
+        "google_deepmind": "google_ai",
+        "ru_available_only_inside": "ru_only_inside",
+        "geosite_ru": "category_ru",
+        "category_geoblock_ru": "geoblock"
+      },
+      "runetfreedom": {"antifilter_download": "ru_blocked_all"},
+      "roscomvpn": {"whitelist": "ru_whitelist"}
+    },
+    "geoip": {
+      "tachyon": {"geoip_cn": "cn", "geoip_ru": "ru", "geoip_us": "us"},
+      "roscomvpn": {"whitelist": "ru_whitelist"}
+    }
+  }
+}

@@ -105,6 +105,9 @@ async function drawEntries(focus) {
   $('pager').hidden = true;
   $('count').textContent = item ? 'Загрузка категории…' : '';
   if (!item) return;
+  if (project === 'combined' && item.members) {
+    $('tools').append(node('small', 'Состав: ' + item.members.map(x => x.project + '/' + x.category).join(' · ')));
+  }
   const reference = kind + ':' + category;
   $('tools').append(copyButton('Копировать ' + reference, reference), copyButton('Ссылка на категорию', location.href));
   for (const [format, url] of Object.entries(item.sources)) {
@@ -250,6 +253,10 @@ async function readHash() {
       return;
     }
   }
+  if (source === 'combined' && manifest.mode === 'union' && !Object.hasOwn(manifest.categories[type], id)) {
+    const current = manifest.mapping?.[type]?.[id];
+    if (current) { id = current; history.replaceState(null, '', projectHash(source, type, id)); }
+  }
   const opening = select(type, id, true);
   centerInList($('categories'), $('categories').querySelector('[aria-pressed=true]'));
   await opening;
@@ -300,7 +307,7 @@ function drawDownloads() {
   $('download-menu').open = false;
   document.querySelector('.vds-install').hidden = external && !['roscomvpn', 'combined'].includes(project);
   $('download-description').textContent = project === 'combined'
-    ? 'Четыре источника в одной паре DAT. Категории разделены префиксами tachyon_, runetfreedom_, loyalsoldier_, roscomvpn_. Например, geosite:tachyon_youtube содержит только категорию Tachyon. Ссылки ниже относятся к отдельному объединённому релизу.'
+    ? 'Равноправное объединение четырёх источников без повторов внутри общих категорий. Например, geosite:youtube включает уникальные правила YouTube из всех источников. Имена с префиксами заменены общими. В Sources.json и отчёте релиза указаны состав и статистика.'
     : external ? (project === 'roscomvpn' ? 'Оригинальные ссылки автора. В 3x-ui задайте имена RoscomVPNGeoSite.dat и RoscomVPNGeoIP.dat. Команда ниже сохраняет файлы под этими именами.' : 'Ссылки на оригинальные DAT проекта.') :
     'Скачайте файл этой сборки или скопируйте постоянную HTTPS-ссылку для автообновления в 3x-ui.';
   for (const [type, file] of Object.entries(manifest.files)) {

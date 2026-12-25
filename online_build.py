@@ -497,10 +497,11 @@ def export_tachyon(site, repo, *, force=False):
 
 
 def export_combined(site, repo):
-    from combined_build import build, TAG, MARKER
+    from combined_build import build, validate_dat, TAG, MARKER
     from github_sync import GitHubService
 
     output, catalog = build(site, repo)
+    validate_dat(output)
 
     class ActionsGitHub(GitHubService):
         def token(self):
@@ -516,11 +517,11 @@ def export_combined(site, repo):
     with service.client() as client:
         response = client.get(f'/repos/{repo}/releases/tags/{TAG}')
         assets = {x['name']: x.get('digest') for x in response.json().get('assets', [])} if response.status_code == 200 else {}
-    if all(assets.get(kind + '.dat') == 'sha256:' + info['sha256']
-           for kind, info in catalog['files'].items()):
+    if all(assets.get(path.name) == 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()
+           for path in output.iterdir() if path.is_file()):
         print('Combined DAT unchanged', flush=True)
         return
-    service.publish_files(repo, output, MARKER + '\\nFour sources, separate category prefixes.\\n' + catalog['id'],
+    service.publish_files(repo, output, MARKER + '\\nFour equal sources. Unified categories and deduplicated rules.\\n' + catalog['id'],
                           check_push=False, tag=TAG, marker=MARKER,
                           title='Combined DAT · 4 sources',
                           files=tuple(path.name for path in sorted(output.iterdir())))
