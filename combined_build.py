@@ -87,6 +87,10 @@ def join_dat(bodies):
     return bytes(result), keys
 
 
+def cached_source(site, source, kind):
+    return Path(site).parent / ('combined-source-' + source + '-' + kind + '.dat')
+
+
 def build(site, repo):
     """Reuse the four completed builds; never fetch or merge categories by name."""
     site = Path(site)
@@ -113,7 +117,7 @@ def build(site, repo):
                 if hashlib.sha256(data).hexdigest() != main['files'][kind]['sha256']:
                     raise ValueError('Tachyon digest mismatch')
             elif source == 'roscomvpn':
-                data = (site.parent / ('combined-source-roscomvpn-' + kind + '.dat')).read_bytes()
+                data = cached_source(site, 'roscomvpn', kind).read_bytes()
                 if hashlib.sha256(data).hexdigest() != catalogs[source]['sha256'][kind + '.dat']:
                     raise ValueError('RoscomVPN digest mismatch')
             else:

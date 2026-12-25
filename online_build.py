@@ -202,6 +202,7 @@ def roscom_label(kind, key):
 
 
 def export_roscomvpn(site):
+    from combined_build import cached_source
     site.mkdir(exist_ok=True)
     catalog = {'project': 'roscomvpn', 'categories': {}, 'assets': {}}
     dates = []
@@ -229,7 +230,7 @@ def export_roscomvpn(site):
             if digest != checksum.text.split()[0].lower():
                 raise ValueError(f'RoscomVPN checksum mismatch: {name}')
             build_categories(site, catalog, kind, body)
-            (site.parent / ('combined-source-roscomvpn-' + kind + '.dat')).write_bytes(body)
+            cached_source(site.parent, 'roscomvpn', kind).write_bytes(body)
             (site / name).unlink()
             tree = client.get(f'https://api.github.com/repos/{repo}/git/trees/master',
                               params={'recursive': 1}, headers=headers)

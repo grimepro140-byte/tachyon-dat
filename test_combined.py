@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 import unittest
-from combined_build import SOURCES, chunks, field, join_dat, rename, varint
+from combined_build import SOURCES, chunks, field, join_dat, rename, varint, cached_source
 
 class CombinedTests(unittest.TestCase):
     def test_exact_payload_and_prefixes(self):
@@ -20,6 +20,17 @@ class CombinedTests(unittest.TestCase):
             self.assertEqual(body, field(1, original))
             with self.assertRaises(ValueError):
                 join_dat(sources + [sources[0]])
+    def test_roscom_cache_location(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work) / 'site'
+            child = root / 'roscomvpn'
+            child.mkdir(parents=True)
+            for kind in ('geosite', 'geoip'):
+                written = cached_source(child.parent, 'roscomvpn', kind)
+                written.write_bytes(b'checked upstream')
+                self.assertEqual(cached_source(root, 'roscomvpn', kind).read_bytes(), b'checked upstream')
+                self.assertNotIn(root, written.parents)
+
     def test_invalid_input(self):
         for raw in [b'', field(2,b'bad'), field(1,b'X')+field(1,b'Y')]:
             with self.assertRaises(ValueError):
